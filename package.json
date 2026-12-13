@@ -1,0 +1,24 @@
+{
+  "name": "codex-timer",
+  "version": "0.0.1",
+  "private": true,
+  "description": "P0 local probe for timed delivery to an existing Codex desktop conversation",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "probe": "node src/probe.ts",
+    "mcp": "node src/mcp.ts",
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "5.9.3"
+  }
+}

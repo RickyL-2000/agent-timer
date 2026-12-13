@@ -1,0 +1,9 @@
+.agent/
+node_modules/
+.env
+.env.*
+*.log
+*.sqlite*
+*.sock
+.DS_Store
+coverage/
