@@ -161,7 +161,8 @@ test("a later deadline and replacement note suppress the original delivery after
 
 test("parallel notes survive MCP closure, each reaching only its own thread once as literal text", async t => {
   const { env, log } = await fixture(t);
-  const client = await connect(env);
+  // A desktop app can launch Node by absolute path without Node on its PATH.
+  const client = await connect({ ...env, PATH: "" });
   const requests = [
     [threadId, "检查从 8200 步开始的增量。\n只汇报进展。"],
     [threadId, "保留引号 ' \"、$(echo TEST)、--thread 和 emoji 🌿"],

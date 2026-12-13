@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 
 export const MAX_SECONDS = Math.floor(2_147_483_647 / 1000);
 export const MAX_NOTE = 4096;
@@ -68,7 +68,9 @@ async function launch(ticket: Timer | Ticket) {
     stdio: ["ignore", "ignore", "ignore", "ipc"],
     execArgv: [],
     env: {
-      PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR,
+      // npm's Codex launcher uses /usr/bin/env node, even when the app started us by absolute path.
+      PATH: [dirname(process.execPath), process.env.PATH].filter(Boolean).join(delimiter),
+      HOME: process.env.HOME, TMPDIR: process.env.TMPDIR,
       USER: process.env.USER, LANG: process.env.LANG,
       CODEX_HOME: process.env.CODEX_HOME, CODEX_BIN: process.env.CODEX_BIN,
       CODEX_TIMER_HOME: process.env.CODEX_TIMER_HOME,

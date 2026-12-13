@@ -8,10 +8,13 @@
     "node": ">=22.18.0"
   },
   "scripts": {
+    "setup": "node scripts/manage.mjs install",
+    "remove": "node scripts/manage.mjs uninstall",
     "probe": "node src/probe.ts",
     "mcp": "node src/mcp.ts",
     "check": "tsc --noEmit",
-    "test": "node --test test/*.test.ts"
+    "test": "node --test test/*.test.ts",
+    "test:setup": "node --test test/setup.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
@@ -20,5 +23,6 @@
   "devDependencies": {
     "@types/node": "22.20.8",
     "typescript": "5.9.3"
-  }
+  },
+  "license": "MIT"
 }

@@ -1,0 +1,123 @@
+import { execFileSync } from "node:child_process";
+import {
+  accessSync, constants, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync,
+  readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync,
+} from "node:fs";
+import { homedir } from "node:os";
+import { basename, delimiter, dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const source = fileURLToPath(new URL("../", import.meta.url));
+const base = join(homedir(), ".local/share/codex-timer");
+const link = join(homedir(), ".agents/skills/codex-timer");
+const skill = "skills/codex-timer";
+const entry = "src/mcp.ts";
+const server = "codex_timer";
+const marker = ".codex-timer-runtime";
+
+function executable(name, fallbacks = []) {
+  const paths = process.env.PATH.split(delimiter).map(dir => resolve(dir, name));
+  for (const path of [...paths, ...fallbacks]) {
+    try {
+      accessSync(path, constants.X_OK);
+      return path;
+    } catch {}
+  }
+  throw Error("Cannot find " + name + " on PATH.");
+}
+
+// Only manage our own runtime. An earlier local build used a Git hash as its folder.
+function inspect(mcp) {
+  const stat = lstatSync(link, { throwIfNoEntry: false });
+  if (stat && !stat.isSymbolicLink()) throw Error("Skill already exists at " + link);
+  const target = stat && resolve(dirname(link), readlinkSync(link));
+  if (!mcp && !target) return;
+  const transport = mcp?.transport;
+  const arg = transport?.args?.[0];
+  const dir = dirname(dirname(arg || target || ""));
+  const managed = dirname(dir) === base && basename(dir).startsWith("runtime-") && existsSync(join(dir, marker));
+  const legacy = dirname(dir) === base && /^[a-f0-9]{7,40}$/.test(basename(dir)) && mcp && target &&
+    JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).name === "codex-timer";
+  if ((!managed && !legacy) ||
+      (target && target !== join(dir, skill)) ||
+      (mcp && (transport.type !== "stdio" || transport.args?.length !== 1 || arg !== join(dir, entry)))) {
+    throw Error("Found a different codex_timer MCP or codex-timer skill. Left both unchanged.");
+  }
+  return { dir, target, managed, mcp };
+}
+
+function install(cli, bin, old) {
+  cli("queue", "--help");
+  const node = executable("node");
+  mkdirSync(base, { recursive: true, mode: 0o700 });
+  const next = mkdtempSync(join(base, "runtime-"));
+  const tempLink = join(next, ".skill-link");
+  try {
+    for (const file of ["package.json", "package-lock.json", "LICENSE", "src", skill]) {
+      cpSync(join(source, file), join(next, file), { recursive: true });
+    }
+    execFileSync("npm", ["ci", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund"], {
+      cwd: next, stdio: "inherit",
+    });
+    writeFileSync(join(next, marker), "");
+    mkdirSync(dirname(link), { recursive: true });
+    symlinkSync(join(next, skill), tempLink);
+    renameSync(tempLink, link);
+    try {
+      const env = ["--env", "CODEX_BIN=" + bin];
+      const state = process.env.CODEX_TIMER_HOME || old?.mcp?.transport.env?.CODEX_TIMER_HOME;
+      if (state) env.push("--env", "CODEX_TIMER_HOME=" + resolve(state));
+      cli("mcp", "add", server, ...env, "--", node, join(next, entry));
+    } catch (error) {
+      unlinkSync(link);
+      if (old?.target) symlinkSync(old.target, link);
+      throw error;
+    }
+  } catch (error) {
+    rmSync(next, { recursive: true, force: true });
+    throw error;
+  }
+  if (old?.managed) rmSync(old.dir, { recursive: true, force: true });
+  console.log("Installed codex_timer and the codex-timer skill. Restart Codex and open a new chat.");
+}
+
+async function uninstall(cli, old) {
+  if (!old) return console.log("codex-timer is already uninstalled.");
+  if (old.mcp) {
+    const state = old.mcp.transport.env?.CODEX_TIMER_HOME || join(homedir(), ".codex-timer");
+    const path = join(state, "timers.sqlite");
+    if (existsSync(path)) {
+      const { DatabaseSync } = await import("node:sqlite");
+      const db = new DatabaseSync(path);
+      try {
+        db.exec("PRAGMA busy_timeout = 5000");
+        const result = db.prepare("UPDATE timers SET state = 'cancelled', note = NULL WHERE state = 'armed'").run();
+        console.log("Pending timers cancelled:", result.changes);
+      } finally {
+        db.close();
+      }
+    }
+    cli("mcp", "remove", server);
+  }
+  if (old.target) unlinkSync(link);
+  if (old.managed) rmSync(old.dir, { recursive: true, force: true });
+  console.log("Uninstalled codex-timer. Local history retained. Restart Codex.");
+}
+
+try {
+  const [major, minor] = process.versions.node.split(".").map(Number);
+  if (major < 22 || (major === 22 && minor < 18)) throw Error("Node.js 22.18+ is required.");
+  const bin = process.env.CODEX_BIN ? executable(process.env.CODEX_BIN) : executable("codex", [
+    "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
+    "/Applications/Codex.app/Contents/Resources/codex",
+  ]);
+  const cli = (...args) => execFileSync(bin, args, { encoding: "utf8" });
+  const servers = JSON.parse(cli("mcp", "list", "--json"));
+  const old = inspect(servers.find(s => s.name === server));
+  if (process.argv[2] === "install") install(cli, bin, old);
+  else if (process.argv[2] === "uninstall") await uninstall(cli, old);
+  else throw Error("Expected install or uninstall.");
+} catch (error) {
+  console.error("codex-timer:", error.message);
+  process.exitCode = 1;
+}
