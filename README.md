@@ -32,7 +32,7 @@ Restart Codex and open a new chat. Try this quick check.
 
 Keep the Mac awake, the app running and the chat loaded. Expect a visible note followed by a reply. Queueing and inference add time after the deadline. **Each delivery can start a turn that uses model quota.**
 
-The installer copies the runtime to `~/.local/share/agent-timer/`, installs locked production dependencies, registers the user-level `agent_timer` MCP server and links the [skill](skills/agent-timer/SKILL.md) at `~/.agents/skills/agent-timer`. Run setup again to update. To select a specific CLI, use `CODEX_BIN=/absolute/path/to/codex npm run setup`.
+The installer copies the runtime to `~/.local/share/agent-timer/`, installs locked production dependencies, registers the user-level `agent-timer` MCP server and links the [skill](skills/agent-timer/SKILL.md) at `~/.agents/skills/agent-timer`. Run setup again to update. To select a specific CLI, use `CODEX_BIN=/absolute/path/to/codex npm run setup`.
 
 <details>
 <summary>Prefer to use it in just one project?</summary>
@@ -40,11 +40,11 @@ The installer copies the runtime to `~/.local/share/agent-timer/`, installs lock
 Skip the user-level installer. Run `npm ci --ignore-scripts` in this repository, then copy or link `skills/agent-timer` to `.agents/skills/agent-timer` in the target project. Add this [project configuration](https://developers.openai.com/codex/mcp/) to the trusted project's `.codex/config.toml`, replacing all three paths.
 
 ```toml
-[mcp_servers.agent_timer]
+[mcp_servers.agent-timer]
 command = "/absolute/path/to/node"
 args = ["/absolute/path/to/agent-timer/src/mcp.ts"]
 
-[mcp_servers.agent_timer.env]
+[mcp_servers.agent-timer.env]
 CODEX_BIN = "/absolute/path/to/codex"
 ```
 

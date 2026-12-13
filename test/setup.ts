@@ -26,11 +26,18 @@ test("one-click setup, upgrade, removal and name conflicts", t => {
 
   setup();
   const first = readlinkSync(link);
+  // Reproduce the first public install, then upgrade without leaving a second server.
+  writeFileSync(config, readFileSync(config, "utf8").replaceAll("mcp_servers.agent-timer", "mcp_servers.agent_timer"));
+  assert.equal(JSON.parse(run(cli, "mcp", "list", "--json"))[0].name, "agent_timer");
   setup();
   assert(!existsSync(first));
+  const upgraded = readlinkSync(link);
+  setup();
+  assert(!existsSync(upgraded));
   assert(existsSync(join(link, "SKILL.md")));
-  const [server] = JSON.parse(run(cli, "mcp", "list", "--json"));
-  assert.equal(server.name, "agent_timer");
+  const servers = JSON.parse(run(cli, "mcp", "list", "--json"));
+  assert.deepEqual(servers.map((s: { name: string }) => s.name), ["agent-timer"]);
+  const [server] = servers;
   const [entry] = server.transport.args;
   assert(entry.startsWith(home + "/") && existsSync(entry));
   assert.equal(server.transport.env.AGENT_TIMER_HOME, state);
@@ -55,9 +62,9 @@ test("one-click setup, upgrade, removal and name conflicts", t => {
   assert.throws(setup, /Skill already exists/);
   assert(existsSync(link));
   rmSync(link, { recursive: true });
-  run(cli, "mcp", "add", "agent_timer", "--", "other-server");
+  run(cli, "mcp", "add", "agent-timer", "--", "other-server");
   const before = readFileSync(config, "utf8");
-  assert.throws(setup, /different agent_timer/);
-  assert.throws(remove, /different agent_timer/);
+  assert.throws(setup, /different agent-timer/);
+  assert.throws(remove, /different agent-timer/);
   assert.equal(readFileSync(config, "utf8"), before);
 });

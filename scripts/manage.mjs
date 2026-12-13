@@ -12,7 +12,7 @@ const base = join(homedir(), ".local/share/agent-timer");
 const link = join(homedir(), ".agents/skills/agent-timer");
 const skill = "skills/agent-timer";
 const entry = "src/mcp.ts";
-const server = "agent_timer";
+const server = "agent-timer";
 const marker = ".agent-timer-runtime";
 
 function executable(name, fallbacks = []) {
@@ -41,7 +41,7 @@ function inspect(mcp) {
   if ((!managed && !legacy) ||
       (target && target !== join(dir, skill)) ||
       (mcp && (transport.type !== "stdio" || transport.args?.length !== 1 || arg !== join(dir, entry)))) {
-    throw Error("Found a different agent_timer MCP or agent-timer skill. Left both unchanged.");
+    throw Error("Found a different agent-timer MCP or agent-timer skill. Left both unchanged.");
   }
   return { dir, target, managed, mcp };
 }
@@ -68,6 +68,14 @@ function install(cli, bin, old) {
       const state = process.env.AGENT_TIMER_HOME || old?.mcp?.transport.env?.AGENT_TIMER_HOME;
       if (state) env.push("--env", "AGENT_TIMER_HOME=" + resolve(state));
       cli("mcp", "add", server, ...env, "--", node, join(next, entry));
+      if (old?.mcp && old.mcp.name !== server) {
+        try {
+          cli("mcp", "remove", old.mcp.name);
+        } catch (error) {
+          cli("mcp", "remove", server);
+          throw error;
+        }
+      }
     } catch (error) {
       unlinkSync(link);
       if (old?.target) symlinkSync(old.target, link);
@@ -78,7 +86,7 @@ function install(cli, bin, old) {
     throw error;
   }
   if (old?.managed) rmSync(old.dir, { recursive: true, force: true });
-  console.log("Installed agent_timer and the agent-timer skill. Restart Codex and open a new chat.");
+  console.log("Installed the agent-timer MCP server and skill. Restart Codex and open a new chat.");
 }
 
 async function uninstall(cli, old) {
@@ -97,7 +105,7 @@ async function uninstall(cli, old) {
         db.close();
       }
     }
-    cli("mcp", "remove", server);
+    cli("mcp", "remove", old.mcp.name);
   }
   if (old.target) unlinkSync(link);
   if (old.managed) rmSync(old.dir, { recursive: true, force: true });
@@ -113,7 +121,10 @@ try {
   ]);
   const cli = (...args) => execFileSync(bin, args, { encoding: "utf8" });
   const servers = JSON.parse(cli("mcp", "list", "--json"));
-  const old = inspect(servers.find(s => s.name === server));
+  // The first public installer registered our managed runtime under an underscore name.
+  const current = servers.find(s => s.name === server);
+  const old = inspect(current ?? servers.find(s =>
+    s.name === "agent_timer" && s.transport.args?.[0]?.startsWith(base + "/runtime-")));
   if (process.argv[2] === "install") install(cli, bin, old);
   else if (process.argv[2] === "uninstall") await uninstall(cli, old);
   else throw Error("Expected install or uninstall.");

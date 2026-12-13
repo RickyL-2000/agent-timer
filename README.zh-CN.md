@@ -32,7 +32,7 @@ npm run setup
 
 保持 Mac 唤醒、桌面端运行、对话已加载。到点后，原对话会先出现一条可见的便签，随后收到回复。排队和推理需要额外时间。**每次投递都可能开启新一轮对话，消耗模型额度。**
 
-安装程序会把运行文件复制到 `~/.local/share/agent-timer/`，按锁文件安装运行依赖，注册用户级 MCP 服务 `agent_timer`，并把 [Skill](skills/agent-timer/SKILL.md) 链接到 `~/.agents/skills/agent-timer`。再次运行即可更新。需要指定 CLI 时，使用 `CODEX_BIN=/absolute/path/to/codex npm run setup`。
+安装程序会把运行文件复制到 `~/.local/share/agent-timer/`，按锁文件安装运行依赖，注册用户级 MCP 服务 `agent-timer`，并把 [Skill](skills/agent-timer/SKILL.md) 链接到 `~/.agents/skills/agent-timer`。再次运行即可更新。需要指定 CLI 时，使用 `CODEX_BIN=/absolute/path/to/codex npm run setup`。
 
 <details>
 <summary>只想在一个项目里使用？</summary>
@@ -40,11 +40,11 @@ npm run setup
 跳过用户级安装，在源码仓库运行 `npm ci --ignore-scripts`。将 `skills/agent-timer` 复制或链接到目标项目的 `.agents/skills/agent-timer`，再将下面的[项目级配置](https://developers.openai.com/codex/mcp/)加入该受信任项目的 `.codex/config.toml`，替换三个绝对路径。
 
 ```toml
-[mcp_servers.agent_timer]
+[mcp_servers.agent-timer]
 command = "/absolute/path/to/node"
 args = ["/absolute/path/to/agent-timer/src/mcp.ts"]
 
-[mcp_servers.agent_timer.env]
+[mcp_servers.agent-timer.env]
 CODEX_BIN = "/absolute/path/to/codex"
 ```
 
