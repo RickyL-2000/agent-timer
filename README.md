@@ -1,24 +1,53 @@
 # agent-timer
 
-English · [简体中文](README.zh-CN.md) · [MIT](LICENSE)
+English · [简体中文](README.zh-CN.md) · [Install](#install) · [MIT](LICENSE)
 
-**One-shot timers that bring your agent back to the same chat.** Keep talking while the timer runs. When it fires, Codex can use the latest messages to pick up where you left off. No Schedule is created.
+> `$agent-timer` Check my latest build in 10 minutes. If it fails, find the first error.
 
-**Currently supports Codex only. Tested on macOS.**
+**Keep chatting. Codex comes back on its own.** It checks once in this chat. No Schedule to create or delete.
 
-🚧 We're still testing and improving agent-timer. Found a bug or have an idea? [Let us know in an issue](https://github.com/RickyL-2000/agent-timer/issues).
+Check **in 10 minutes** → agent-timer<br>
+Check **every 10 minutes** → [Schedule](https://learn.chatgpt.com/docs/automations?surface=app)
 
-> Use `$agent-timer` to check the build in 10 minutes. If it fails, show me the first error.
+🚧 **Codex only. Tested on macOS.** Still a work in progress. [Feedback welcome!](https://github.com/RickyL-2000/agent-timer/issues)
 
-![Two timers in one chat. Codex answers a side question, then reports A +372 and B +34 using updated counts.](docs/media/demo.gif)
+## What if I rerun the build?
 
-*15-second replay of a [desktop test](docs/p1.md) with sample data. The conversation was translated, shortened and redrawn. The counters illustrate the timing.*
+You set the timer during **#42**, mention the new build **#43**, then change the subject. Codex sees your update and checks **#43**.
 
-## Install for Codex on macOS
+![Three illustrated steps. You ask for one check, mention a new build while chatting, and Codex returns with the first error from build 43.](docs/media/build.gif)
 
-You'll need Node.js 22.18+, npm, the Codex desktop app and a CLI that supports [`codex queue`](https://learn.chatgpt.com/docs/developer-commands?surface=cli#codex-queue). Use the same account and Codex data directory for both.
+*[View the 15-second illustration](docs/media/build.gif) · This example assumes Codex can read your build logs.*
 
-[Download the source](https://github.com/RickyL-2000/agent-timer/archive/refs/heads/main.zip), unzip it and double-click [install.command](install.command) in Finder. Or use the terminal.
+<details>
+<summary>Desktop test · Two timers in one chat</summary>
+
+Watch the countdowns while Codex answers a math question. Both keep running. You give Codex the new counts **after** setting the timers, and it uses them in two separate replies, `A +372` and `B +34`.
+
+![Codex answers 323 while both countdowns continue. It later reports the two changes using the updated counts.](docs/media/demo.gif)
+
+[Desktop test notes](docs/p1.md) · Sample counts, translated and redrawn for a 15-second replay.
+
+</details>
+
+## Change plans in the same chat
+
+Say “Check the build in 10 minutes and the export in 20.” The [skill](skills/agent-timer/SKILL.md) helps Codex decide what to do next.
+
+| You say | How Codex can respond |
+| --- | --- |
+| “What are we waiting for?” | List both timers and the time left on each. |
+| “Give the build another 5 minutes.” | Move just the build check back 5 minutes. |
+| “The export finished. I opened the file and it looks good.” | Cancel the check if its only purpose was to wait for that file. |
+| “Cancel that one.” | If both are plausible, ask which one first. |
+
+A second look is different. If you asked to **check again in 10 minutes**, an early “looks good” should leave the timer in place. [See the conversation tests](docs/p1.md).
+
+## Install
+
+You'll need the Codex desktop app, Node.js 22.18+, npm and a CLI with [`codex queue`](https://learn.chatgpt.com/docs/developer-commands?surface=cli#codex-queue). The app and CLI should use the same account and Codex data directory.
+
+[Download the ZIP](https://github.com/RickyL-2000/agent-timer/archive/refs/heads/main.zip), unzip it and double-click [install.command](install.command). Or run these commands.
 
 ```sh
 git clone https://github.com/RickyL-2000/agent-timer.git
@@ -26,18 +55,20 @@ cd agent-timer
 npm run setup
 ```
 
-Restart Codex and open a new chat. Try this quick check.
+Restart Codex and try this in a new chat.
 
-> Use `$agent-timer` to reply “back” here in 30 seconds. End this turn once the timer is set. Don't create a Schedule.
+> `$agent-timer` In 30 seconds, tell me the last color I mentioned. So far it's blue.
 
-Keep the Mac awake, the app running and the chat loaded. Expect a visible note followed by a reply. Queueing and inference add time after the deadline. **Each delivery can start a turn that uses model quota.**
+Once Codex confirms, send “Actually, green. Wait for the timer.” When it comes back, it should say **green**.
 
-The installer copies the runtime to `~/.local/share/agent-timer/`, installs locked production dependencies, registers the user-level `agent-timer` MCP server and links the [skill](skills/agent-timer/SKILL.md) at `~/.agents/skills/agent-timer`. Run setup again to update. To select a specific CLI, use `CODEX_BIN=/absolute/path/to/codex npm run setup`.
+**Keep your Mac awake, Codex running and the chat loaded.** The note appears as a user message and can start a turn that uses model quota. Queueing and inference take extra time. Keep secrets out of notes.
 
 <details>
-<summary>Prefer to use it in just one project?</summary>
+<summary>Update, choose a CLI or install for just one project</summary>
 
-Skip the user-level installer. Run `npm ci --ignore-scripts` in this repository, then copy or link `skills/agent-timer` to `.agents/skills/agent-timer` in the target project. Add this [project configuration](https://developers.openai.com/codex/mcp/) to the trusted project's `.codex/config.toml`, replacing all three paths.
+Run `npm run setup` again to update. To select a CLI, use `CODEX_BIN=/absolute/path/to/codex npm run setup`. The installer copies the runtime to `~/.local/share/agent-timer/`, installs locked production dependencies, registers the user-level `agent-timer` MCP server and links the skill at `~/.agents/skills/agent-timer`.
+
+For a single project, skip the user-level installer. Run `npm ci --ignore-scripts` in this repository and copy or link `skills/agent-timer` to `.agents/skills/agent-timer` in the target project. Add this [project configuration](https://developers.openai.com/codex/mcp/) to the trusted project's `.codex/config.toml`, replacing the three paths.
 
 ```toml
 [mcp_servers.agent-timer]
@@ -48,40 +79,34 @@ args = ["/absolute/path/to/agent-timer/src/mcp.ts"]
 CODEX_BIN = "/absolute/path/to/codex"
 ```
 
-To undo a manual installation, cancel any pending timers, then remove the configuration above and the project skill.
+To undo a manual install, cancel pending timers and remove the project configuration and skill.
 
 </details>
 
-## Keep talking
-
-| Say this in the same chat | MCP tool |
-| --- | --- |
-| “Check build A in 10 minutes.” | `set_timer(seconds, note)` |
-| “What are we waiting for?” | `list_timers()` |
-| “Move A to 5 minutes from now. Only report failures.” | `update_timer(id, seconds?, note?)` |
-| “Cancel the check for A.” | `cancel_timer(id)` |
-
-The skill guides Codex when plans change. If the only goal was to wait for a result and you confirm it arrived, Codex can cancel the timer. If you asked for a second check later, it should keep it. If “cancel that one” could mean A or B, it should ask which one. [See the conversation tests](docs/p1.md).
-
-Timers belong to the chat that created them. The host supplies `_meta.threadId`. You can edit or cancel a pending timer by ID. A new delay counts from the edit. Changing only the note keeps its deadline. Once delivery starts, the message can't be recalled.
-
 ## Uninstall
 
-Double-click [uninstall.command](uninstall.command) or run this from the repository root, then restart Codex.
+Double-click [uninstall.command](uninstall.command) or run `npm run remove` from the repository root. Restart Codex.
 
-```sh
-npm run remove
-```
+This cancels **all pending timers across chats in the configured store** and removes the MCP registration, skill link and managed runtime. Local history and messages already sent are kept.
 
-This cancels **all pending timers in the configured store**, removes the MCP registration, skill link and managed runtime, and keeps local history. Messages already sent to a chat remain there.
+<details>
+<summary>MCP tools, delivery and storage</summary>
 
-## How it works
+| Tool | Effect |
+| --- | --- |
+| `set_timer(seconds, note)` | Set one timer in the chat identified by the host's `_meta.threadId`. |
+| `list_timers()` | List pending timers in this chat by deadline, with IDs, notes, UTC times and seconds remaining. |
+| `update_timer(id, seconds?, note?)` | A new delay starts now. Editing only the note keeps the deadline. |
+| `cancel_timer(id)` | Cancel a pending timer. Delivery can't be recalled once it starts. |
 
-- Each timer starts a local Node.js worker. At the deadline it calls `codex queue` once with the original thread ID and note. The worker exits after sending or cancellation. A killed worker won't restart automatically.
-- Notes appear as user messages in chat history and in CLI arguments. Keep secrets out of notes. The local store at `~/.agent-timer/timers.sqlite` retains timestamps and receipts. It clears the note field on cancellation or after a delivery attempt. Set `AGENT_TIMER_HOME` during setup to choose a different directory.
-- The delay is 1–2,147,483 whole seconds. Notes can contain up to 4,096 UTF-16 code units. `list_timers` returns pending notes in deadline order, with UTC timestamps and seconds remaining.
+Each timer uses a local Node.js worker that calls `codex queue` once at the deadline. The worker exits after sending or cancellation. Killed workers don't restart automatically. Delays are 1–2,147,483 whole seconds. Notes can contain up to 4,096 UTF-16 code units.
 
-## Development
+Notes appear in CLI arguments and chat history. The local store at `~/.agent-timer/timers.sqlite` keeps timestamps and receipts. It clears the note field on cancellation or after a delivery attempt. Set `AGENT_TIMER_HOME` during setup to use another directory.
+
+</details>
+
+<details>
+<summary>Development and test notes</summary>
 
 ```sh
 npm ci --ignore-scripts
@@ -89,6 +114,8 @@ npm run check
 npm test
 ```
 
-The tests use a stand-in for the CLI. An optional `npm run test:setup` exercises installation and removal with the real CLI and npm in a temporary home directory. Neither test suite sends messages to a chat.
+The tests use a stand-in for the CLI. An optional `npm run test:setup` exercises installation and removal with the real CLI and npm in a temporary home directory. Neither suite sends messages to a chat.
 
-More in Chinese · [Desktop probe](docs/p0.md) · [Conversation tests](docs/p1.md) · [Comparison with agent-cron and Snooze MCP](docs/timer-comparison.md)
+In Chinese · [Desktop probe](docs/p0.md) · [Conversation tests](docs/p1.md) · [Comparison with agent-cron and Snooze MCP](docs/timer-comparison.md)
+
+</details>
