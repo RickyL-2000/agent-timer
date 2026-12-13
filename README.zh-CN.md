@@ -1,44 +1,46 @@
-# codex-timer
+# agent-timer
 
 [English](README.md) · 简体中文 · [MIT 许可](LICENSE)
 
 **让 Codex 到点回到原对话，继续刚才的任务。** 倒计时期间可以继续聊别的，Codex 回来时能看到这期间的新消息。每张便签只触发一次，不创建 Schedule。
 
-> 用 `$codex-timer`，10 分钟后回来看看构建结果。如果失败，告诉我第一条报错。
+> 用 `$agent-timer`，10 分钟后回来看看构建结果。如果失败，告诉我第一条报错。
 
 ![同一对话设置两个计时器。中途 Codex 回答了另一个问题，到点后用更新过的步数分别算出 A +372 和 B +34。](docs/media/demo.zh-CN.gif)
 
 *15 秒演示。根据[桌面实测](docs/p1.md)的对话和时间记录脱敏、精简并重绘，步数为模拟数据。右侧倒计时用于说明过程。*
 
-## 在 macOS 上安装
+## 在 macOS 上为 Codex 安装
 
 需要 Node.js 22.18+、npm、Codex 桌面端，以及支持 [`codex queue`](https://learn.chatgpt.com/docs/developer-commands?surface=cli#codex-queue) 的 CLI。桌面端和 CLI 要使用同一账号和 Codex 数据目录。
 
-在访达中双击 [install.command](install.command)，或在仓库根目录执行一条命令。
+[下载源码](https://github.com/RickyL-2000/agent-timer/archive/refs/heads/main.zip)，解压后双击 [install.command](install.command)。也可以在终端里安装。
 
 ```sh
+git clone https://github.com/RickyL-2000/agent-timer.git
+cd agent-timer
 npm run setup
 ```
 
 重启 Codex，打开一个新对话。可以用这句话试一下。
 
-> 用 `$codex-timer`，30 秒后回到这里，只回复「回来了」。设好就结束本轮，不创建 Schedule。
+> 用 `$agent-timer`，30 秒后回到这里，只回复「回来了」。设好就结束本轮，不创建 Schedule。
 
 保持 Mac 唤醒、桌面端运行、对话已加载。到点后，原对话会先出现一条可见的便签，随后收到回复。排队和推理需要额外时间。**每次投递都可能开启新一轮对话，消耗模型额度。**
 
-安装程序会把运行文件复制到 `~/.local/share/codex-timer/`，按锁文件安装运行依赖，注册用户级 MCP 服务 `codex_timer`，并把 [Skill](skills/codex-timer/SKILL.md) 链接到 `~/.agents/skills/codex-timer`。再次运行即可更新。需要指定 CLI 时，使用 `CODEX_BIN=/absolute/path/to/codex npm run setup`。
+安装程序会把运行文件复制到 `~/.local/share/agent-timer/`，按锁文件安装运行依赖，注册用户级 MCP 服务 `agent_timer`，并把 [Skill](skills/agent-timer/SKILL.md) 链接到 `~/.agents/skills/agent-timer`。再次运行即可更新。需要指定 CLI 时，使用 `CODEX_BIN=/absolute/path/to/codex npm run setup`。
 
 <details>
 <summary>只想在一个项目里使用？</summary>
 
-跳过用户级安装，在源码仓库运行 `npm ci --ignore-scripts`。将 `skills/codex-timer` 复制或链接到目标项目的 `.agents/skills/codex-timer`，再将下面的[项目级配置](https://developers.openai.com/codex/mcp/)加入该受信任项目的 `.codex/config.toml`，替换三个绝对路径。
+跳过用户级安装，在源码仓库运行 `npm ci --ignore-scripts`。将 `skills/agent-timer` 复制或链接到目标项目的 `.agents/skills/agent-timer`，再将下面的[项目级配置](https://developers.openai.com/codex/mcp/)加入该受信任项目的 `.codex/config.toml`，替换三个绝对路径。
 
 ```toml
-[mcp_servers.codex_timer]
+[mcp_servers.agent_timer]
 command = "/absolute/path/to/node"
-args = ["/absolute/path/to/codex-timer/src/mcp.ts"]
+args = ["/absolute/path/to/agent-timer/src/mcp.ts"]
 
-[mcp_servers.codex_timer.env]
+[mcp_servers.agent_timer.env]
 CODEX_BIN = "/absolute/path/to/codex"
 ```
 
@@ -72,7 +74,7 @@ npm run remove
 ## 工作方式
 
 - 每张便签启动一个独立的本地 Node.js 进程。到点后，它用原会话 ID 和便签正文调用一次 `codex queue`。投递或取消后进程退出。进程被终止后不会自动恢复。
-- 正文会作为用户消息出现在会话历史中，也会出现在 CLI 参数里。请勿写入密钥。默认数据库 `~/.codex-timer/timers.sqlite` 保留时间和回执，取消或投递结束后清空对应的正文字段。安装时可用 `CODEX_TIMER_HOME` 指定其他目录。
+- 正文会作为用户消息出现在会话历史中，也会出现在 CLI 参数里。请勿写入密钥。默认数据库 `~/.agent-timer/timers.sqlite` 保留时间和回执，取消或投递结束后清空对应的正文字段。安装时可用 `AGENT_TIMER_HOME` 指定其他目录。
 - 延时为 1 至 2,147,483 的整数秒，正文最多 4,096 个 UTF-16 单元。`list_timers` 按到期先后返回待执行便签、UTC 到期时间和剩余秒数。
 
 ## 开发验证

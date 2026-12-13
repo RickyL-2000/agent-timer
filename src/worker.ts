@@ -53,7 +53,7 @@ async function fire(ticket: Ticket | Timer) {
     save(ticket);
     const note = await waitForNote(ticket);
     if (!note) return;
-    const message = "[codex-timer · 一次性便签到期 · " + ticket.id + "]\n" + note;
+    const message = "[agent-timer · 一次性便签到期 · " + ticket.id + "]\n" + note;
     finish(ticket, await queue(threadId, message));
     return;
   }

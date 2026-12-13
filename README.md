@@ -1,44 +1,46 @@
-# codex-timer
+# agent-timer
 
 English · [简体中文](README.zh-CN.md) · [MIT](LICENSE)
 
-**Ask Codex to come back to this chat once.** Keep talking while the timer runs. When time is up, Codex can use what you said in the meantime. No Schedule is created.
+**One-shot timers that bring your agent back to the same chat.** Keep talking while the timer runs. When it fires, Codex can use the latest messages to pick up where you left off. No Schedule is created.
 
-> Use `$codex-timer` to check the build in 10 minutes. If it fails, show me the first error.
+> Use `$agent-timer` to check the build in 10 minutes. If it fails, show me the first error.
 
 ![Two timers in one chat. Codex answers a side question, then reports A +372 and B +34 using updated counts.](docs/media/demo.gif)
 
 *15-second replay of a [desktop test](docs/p1.md) with sample data. The conversation was translated, shortened and redrawn. The counters illustrate the timing.*
 
-## Install on macOS
+## Install for Codex on macOS
 
 You'll need Node.js 22.18+, npm, the Codex desktop app and a CLI that supports [`codex queue`](https://learn.chatgpt.com/docs/developer-commands?surface=cli#codex-queue). Use the same account and Codex data directory for both.
 
-Double-click [install.command](install.command) in Finder or run this from the repository root.
+[Download the source](https://github.com/RickyL-2000/agent-timer/archive/refs/heads/main.zip), unzip it and double-click [install.command](install.command) in Finder. Or use the terminal.
 
 ```sh
+git clone https://github.com/RickyL-2000/agent-timer.git
+cd agent-timer
 npm run setup
 ```
 
 Restart Codex and open a new chat. Try this quick check.
 
-> Use `$codex-timer` to reply “back” here in 30 seconds. End this turn once the timer is set. Don't create a Schedule.
+> Use `$agent-timer` to reply “back” here in 30 seconds. End this turn once the timer is set. Don't create a Schedule.
 
 Keep the Mac awake, the app running and the chat loaded. Expect a visible note followed by a reply. Queueing and inference add time after the deadline. **Each delivery can start a turn that uses model quota.**
 
-The installer copies the runtime to `~/.local/share/codex-timer/`, installs locked production dependencies, registers the user-level `codex_timer` MCP server and links the [skill](skills/codex-timer/SKILL.md) at `~/.agents/skills/codex-timer`. Run setup again to update. To select a specific CLI, use `CODEX_BIN=/absolute/path/to/codex npm run setup`.
+The installer copies the runtime to `~/.local/share/agent-timer/`, installs locked production dependencies, registers the user-level `agent_timer` MCP server and links the [skill](skills/agent-timer/SKILL.md) at `~/.agents/skills/agent-timer`. Run setup again to update. To select a specific CLI, use `CODEX_BIN=/absolute/path/to/codex npm run setup`.
 
 <details>
 <summary>Prefer to use it in just one project?</summary>
 
-Skip the user-level installer. Run `npm ci --ignore-scripts` in this repository, then copy or link `skills/codex-timer` to `.agents/skills/codex-timer` in the target project. Add this [project configuration](https://developers.openai.com/codex/mcp/) to the trusted project's `.codex/config.toml`, replacing all three paths.
+Skip the user-level installer. Run `npm ci --ignore-scripts` in this repository, then copy or link `skills/agent-timer` to `.agents/skills/agent-timer` in the target project. Add this [project configuration](https://developers.openai.com/codex/mcp/) to the trusted project's `.codex/config.toml`, replacing all three paths.
 
 ```toml
-[mcp_servers.codex_timer]
+[mcp_servers.agent_timer]
 command = "/absolute/path/to/node"
-args = ["/absolute/path/to/codex-timer/src/mcp.ts"]
+args = ["/absolute/path/to/agent-timer/src/mcp.ts"]
 
-[mcp_servers.codex_timer.env]
+[mcp_servers.agent_timer.env]
 CODEX_BIN = "/absolute/path/to/codex"
 ```
 
@@ -72,7 +74,7 @@ This cancels **all pending timers in the configured store**, removes the MCP reg
 ## How it works
 
 - Each timer starts a local Node.js worker. At the deadline it calls `codex queue` once with the original thread ID and note. The worker exits after sending or cancellation. A killed worker won't restart automatically.
-- Notes appear as user messages in chat history and in CLI arguments. Keep secrets out of notes. The local store at `~/.codex-timer/timers.sqlite` retains timestamps and receipts. It clears the note field on cancellation or after a delivery attempt. Set `CODEX_TIMER_HOME` during setup to choose a different directory.
+- Notes appear as user messages in chat history and in CLI arguments. Keep secrets out of notes. The local store at `~/.agent-timer/timers.sqlite` retains timestamps and receipts. It clears the note field on cancellation or after a delivery attempt. Set `AGENT_TIMER_HOME` during setup to choose a different directory.
 - The delay is 1–2,147,483 whole seconds. Notes can contain up to 4,096 UTF-16 code units. `list_timers` returns pending notes in deadline order, with UTC timestamps and seconds remaining.
 
 ## Development

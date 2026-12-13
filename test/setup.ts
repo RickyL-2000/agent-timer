@@ -12,9 +12,9 @@ test("one-click setup, upgrade, removal and name conflicts", t => {
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const codexHome = join(home, ".codex");
   const config = join(codexHome, "config.toml");
-  const link = join(home, ".agents/skills/codex-timer");
+  const link = join(home, ".agents/skills/agent-timer");
   const state = join(home, "timer data");
-  const env = { ...process.env, HOME: home, CODEX_HOME: codexHome, CODEX_TIMER_HOME: state };
+  const env = { ...process.env, HOME: home, CODEX_HOME: codexHome, AGENT_TIMER_HOME: state };
   const run = (cmd: string, ...args: string[]) =>
     execFileSync(cmd, args, { env, encoding: "utf8", stdio: "pipe" });
   const cli = process.env.CODEX_BIN || "codex";
@@ -30,10 +30,10 @@ test("one-click setup, upgrade, removal and name conflicts", t => {
   assert(!existsSync(first));
   assert(existsSync(join(link, "SKILL.md")));
   const [server] = JSON.parse(run(cli, "mcp", "list", "--json"));
-  assert.equal(server.name, "codex_timer");
+  assert.equal(server.name, "agent_timer");
   const [entry] = server.transport.args;
   assert(entry.startsWith(home + "/") && existsSync(entry));
-  assert.equal(server.transport.env.CODEX_TIMER_HOME, state);
+  assert.equal(server.transport.env.AGENT_TIMER_HOME, state);
 
   mkdirSync(state);
   const db = new DatabaseSync(join(state, "timers.sqlite"));
@@ -55,9 +55,9 @@ test("one-click setup, upgrade, removal and name conflicts", t => {
   assert.throws(setup, /Skill already exists/);
   assert(existsSync(link));
   rmSync(link, { recursive: true });
-  run(cli, "mcp", "add", "codex_timer", "--", "other-server");
+  run(cli, "mcp", "add", "agent_timer", "--", "other-server");
   const before = readFileSync(config, "utf8");
-  assert.throws(setup, /different codex_timer/);
-  assert.throws(remove, /different codex_timer/);
+  assert.throws(setup, /different agent_timer/);
+  assert.throws(remove, /different agent_timer/);
   assert.equal(readFileSync(config, "utf8"), before);
 });

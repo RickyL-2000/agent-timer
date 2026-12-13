@@ -23,7 +23,7 @@ const args = process.argv.slice(2);
 require("node:fs").appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + "\\n");
 console.log("Queued message 00000000-0000-4000-8000-000000000002 for thread " + args[2] + ".");
 `, { mode: 0o700 });
-  return { log, env: { CODEX_BIN: binary, CODEX_HOME: dir, TMPDIR: dir, CODEX_TIMER_HOME: join(dir, "state") } };
+  return { log, env: { CODEX_BIN: binary, CODEX_HOME: dir, TMPDIR: dir, AGENT_TIMER_HOME: join(dir, "state") } };
 }
 
 async function connect(env: Record<string, string>) {
@@ -83,7 +83,7 @@ test("timer tools use only host thread metadata, never arguments or environment"
       const result = await client.callTool({ name, arguments: { ...valid, ...change }, _meta: { threadId } });
       assert.equal(result.isError, true);
     }
-    await assert.rejects(stat(env.CODEX_TIMER_HOME), { code: "ENOENT" });
+    await assert.rejects(stat(env.AGENT_TIMER_HOME), { code: "ENOENT" });
   } finally {
     await client.close();
   }
@@ -121,7 +121,7 @@ test("listing and edits are scoped to the current chat and survive reconnects", 
     const pending = await call(client, "list_timers");
     assert.equal(pending.timers.length, 1);
     assert.equal(pending.timers[0].id, a.id);
-    const final = await finishedRows(env.CODEX_TIMER_HOME);
+    const final = await finishedRows(env.AGENT_TIMER_HOME);
     const delivered = final.find(row => row.id === a.id)!;
     assert.equal(delivered.state, "queued");
     assert.ok(Number(delivered.fired_at) >= Date.parse(earlier.dueAt));
@@ -151,7 +151,7 @@ test("a later deadline and replacement note suppress the original delivery after
   assert.ok(Date.parse(changed.dueAt) > Date.parse(a.dueAt));
   await delay(Math.max(0, Date.parse(a.dueAt) - Date.now() + 300));
   await assert.rejects(stat(log), { code: "ENOENT" });
-  const [row] = await finishedRows(env.CODEX_TIMER_HOME);
+  const [row] = await finishedRows(env.AGENT_TIMER_HOME);
   assert.equal(row.state, "queued");
   assert.ok(Number(row.fired_at) >= Date.parse(changed.dueAt));
   const calls = (await readFile(log, "utf8")).trim().split("\n");
@@ -179,7 +179,7 @@ test("parallel notes survive MCP closure, each reaching only its own thread once
     return { ...ticket, target, note };
   })).finally(() => client.close());
   assert.equal(new Set(armed.map(a => a.id)).size, requests.length);
-  const initial = rows(env.CODEX_TIMER_HOME);
+  const initial = rows(env.AGENT_TIMER_HOME);
   assert.equal(initial.length, requests.length);
   for (const { id, dueAt, target, note } of armed) {
     const row = initial.find(r => r.id === id)!;
@@ -188,7 +188,7 @@ test("parallel notes survive MCP closure, each reaching only its own thread once
     assert.equal(row.state, "armed");
     assert.equal(row.due_at, Date.parse(dueAt));
   }
-  const final = await finishedRows(env.CODEX_TIMER_HOME);
+  const final = await finishedRows(env.AGENT_TIMER_HOME);
   assert.equal(final.length, armed.length);
   for (const row of final) {
     assert.equal(row.state, "queued");
@@ -199,7 +199,7 @@ test("parallel notes survive MCP closure, each reaching only its own thread once
   assert.equal(calls.length, armed.length);
   for (const { id, target, note } of armed) {
     assert.deepEqual(calls.find(call => call[4].includes(id)),
-      ["queue", "--thread", target, "--message", "[codex-timer · 一次性便签到期 · " + id + "]\n" + note]);
+      ["queue", "--thread", target, "--message", "[agent-timer · 一次性便签到期 · " + id + "]\n" + note]);
   }
 });
 
@@ -210,7 +210,7 @@ test("the timer reports missing CLI separately from arming and clears the stored
     name: "set_timer", arguments: { note: "check once", seconds: 1 }, _meta: { threadId },
   }).finally(() => client.close());
   assert.ok(!response.isError);
-  const [row] = await finishedRows(env.CODEX_TIMER_HOME);
+  const [row] = await finishedRows(env.AGENT_TIMER_HOME);
   assert.equal(row.state, "failed");
   assert.equal(row.reason, "ENOENT");
   assert.equal(row.note, null);

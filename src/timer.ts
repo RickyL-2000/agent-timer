@@ -47,7 +47,7 @@ export async function armTimer(thread: unknown, seconds: number, note: string): 
 // The original probe keeps its separate, temporary receipt and fixed message.
 export async function armProbe(thread: unknown, seconds: number): Promise<Ticket> {
   const times = target(thread, seconds);
-  const dir = await mkdtemp(join(tmpdir(), "codex-timer-"));
+  const dir = await mkdtemp(join(tmpdir(), "agent-timer-"));
   const ticket: Ticket = {
     ...times,
     tag: "p0-" + randomBytes(8).toString("hex"),
@@ -73,7 +73,7 @@ async function launch(ticket: Timer | Ticket) {
       HOME: process.env.HOME, TMPDIR: process.env.TMPDIR,
       USER: process.env.USER, LANG: process.env.LANG,
       CODEX_HOME: process.env.CODEX_HOME, CODEX_BIN: process.env.CODEX_BIN,
-      CODEX_TIMER_HOME: process.env.CODEX_TIMER_HOME,
+      AGENT_TIMER_HOME: process.env.AGENT_TIMER_HOME,
     },
   });
   try {

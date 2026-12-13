@@ -5,7 +5,7 @@ import { cancelTimer, changeTimer, pendingTimers, type Pending } from "./store.t
 import { z } from "zod";
 
 process.umask(0o077);
-const server = new McpServer({ name: "codex-timer", version: "0.1.0-alpha.2" });
+const server = new McpServer({ name: "agent-timer", version: "0.1.0-alpha.2" });
 const seconds = z.number().int().min(1).max(MAX_SECONDS).describe("Delay in whole seconds from now.");
 const note = z.string().trim().min(1).max(MAX_NOTE).regex(/^[^\0]+$/);
 const id = z.string().uuid().toLowerCase().describe("Exact timer ID from set_timer or list_timers.");

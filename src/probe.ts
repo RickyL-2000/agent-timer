@@ -14,7 +14,7 @@ async function main() {
     if (value) env[key] = value;
   }
 
-  const client = new Client({ name: "codex-timer-test-host", version: "0.0.1" });
+  const client = new Client({ name: "agent-timer-test-host", version: "0.0.1" });
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [fileURLToPath(new URL("./mcp.ts", import.meta.url)), "--probe"],

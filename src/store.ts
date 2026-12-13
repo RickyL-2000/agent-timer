@@ -8,7 +8,7 @@ export type Outcome =
   | { state: "queued"; queueId: string }
   | { state: "failed" | "unknown"; reason: string };
 
-const dir = process.env.CODEX_TIMER_HOME || join(homedir(), ".codex-timer");
+const dir = process.env.AGENT_TIMER_HOME || join(homedir(), ".agent-timer");
 export const databasePath = join(dir, "timers.sqlite");
 
 // Open the file only for a short operation, never while waiting.

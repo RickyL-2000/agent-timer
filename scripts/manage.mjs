@@ -8,12 +8,12 @@ import { basename, delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const source = fileURLToPath(new URL("../", import.meta.url));
-const base = join(homedir(), ".local/share/codex-timer");
-const link = join(homedir(), ".agents/skills/codex-timer");
-const skill = "skills/codex-timer";
+const base = join(homedir(), ".local/share/agent-timer");
+const link = join(homedir(), ".agents/skills/agent-timer");
+const skill = "skills/agent-timer";
 const entry = "src/mcp.ts";
-const server = "codex_timer";
-const marker = ".codex-timer-runtime";
+const server = "agent_timer";
+const marker = ".agent-timer-runtime";
 
 function executable(name, fallbacks = []) {
   const paths = process.env.PATH.split(delimiter).map(dir => resolve(dir, name));
@@ -37,11 +37,11 @@ function inspect(mcp) {
   const dir = dirname(dirname(arg || target || ""));
   const managed = dirname(dir) === base && basename(dir).startsWith("runtime-") && existsSync(join(dir, marker));
   const legacy = dirname(dir) === base && /^[a-f0-9]{7,40}$/.test(basename(dir)) && mcp && target &&
-    JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).name === "codex-timer";
+    JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).name === "agent-timer";
   if ((!managed && !legacy) ||
       (target && target !== join(dir, skill)) ||
       (mcp && (transport.type !== "stdio" || transport.args?.length !== 1 || arg !== join(dir, entry)))) {
-    throw Error("Found a different codex_timer MCP or codex-timer skill. Left both unchanged.");
+    throw Error("Found a different agent_timer MCP or agent-timer skill. Left both unchanged.");
   }
   return { dir, target, managed, mcp };
 }
@@ -65,8 +65,8 @@ function install(cli, bin, old) {
     renameSync(tempLink, link);
     try {
       const env = ["--env", "CODEX_BIN=" + bin];
-      const state = process.env.CODEX_TIMER_HOME || old?.mcp?.transport.env?.CODEX_TIMER_HOME;
-      if (state) env.push("--env", "CODEX_TIMER_HOME=" + resolve(state));
+      const state = process.env.AGENT_TIMER_HOME || old?.mcp?.transport.env?.AGENT_TIMER_HOME;
+      if (state) env.push("--env", "AGENT_TIMER_HOME=" + resolve(state));
       cli("mcp", "add", server, ...env, "--", node, join(next, entry));
     } catch (error) {
       unlinkSync(link);
@@ -78,13 +78,13 @@ function install(cli, bin, old) {
     throw error;
   }
   if (old?.managed) rmSync(old.dir, { recursive: true, force: true });
-  console.log("Installed codex_timer and the codex-timer skill. Restart Codex and open a new chat.");
+  console.log("Installed agent_timer and the agent-timer skill. Restart Codex and open a new chat.");
 }
 
 async function uninstall(cli, old) {
-  if (!old) return console.log("codex-timer is already uninstalled.");
+  if (!old) return console.log("agent-timer is already uninstalled.");
   if (old.mcp) {
-    const state = old.mcp.transport.env?.CODEX_TIMER_HOME || join(homedir(), ".codex-timer");
+    const state = old.mcp.transport.env?.AGENT_TIMER_HOME || join(homedir(), ".agent-timer");
     const path = join(state, "timers.sqlite");
     if (existsSync(path)) {
       const { DatabaseSync } = await import("node:sqlite");
@@ -101,7 +101,7 @@ async function uninstall(cli, old) {
   }
   if (old.target) unlinkSync(link);
   if (old.managed) rmSync(old.dir, { recursive: true, force: true });
-  console.log("Uninstalled codex-timer. Local history retained. Restart Codex.");
+  console.log("Uninstalled agent-timer. Local history retained. Restart Codex.");
 }
 
 try {
@@ -118,6 +118,6 @@ try {
   else if (process.argv[2] === "uninstall") await uninstall(cli, old);
   else throw Error("Expected install or uninstall.");
 } catch (error) {
-  console.error("codex-timer:", error.message);
+  console.error("agent-timer:", error.message);
   process.exitCode = 1;
 }
