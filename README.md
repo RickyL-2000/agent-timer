@@ -1,10 +1,30 @@
 # codex-timer
 
-本地 P0 验证。让已经打开、当前空闲的 Codex 桌面对话在指定延时后自动继续，整个过程不创建 Schedule。
+给未来的 Codex 留一张一次性便签。倒计时期间可以继续聊别的事情。到点后，本地工作进程用 `codex queue` 把便签发回原会话，Codex 可以结合这期间的新消息继续工作。不会创建 Schedule。
 
-**实测可行。** 本地计时进程到点后调用 `codex queue`，桌面应用从队列取出消息并运行原对话。探针在历史里显示为一条用户消息，可能消耗模型额度。详见[桌面实测记录](docs/p0.md)。
+> 现在 A 是 8200 步，B 是 2036 步。用 codex_timer 在 45 秒后回来算 A 的增量，65 秒后回来算 B 的增量。都以这段对话里的最新步数为准。
 
-另见 [agent-cron 与 Snooze MCP 对比实测](docs/timer-comparison.md)，覆盖多计时器、倒计时中继续聊天、按上下文改期和取消、误取消及断线补发。对比使用独立的测试环境，本仓库的 P0 仍只发送固定探针。
+**P1.1 · 本地试用版。** [两条便签的桌面实测](docs/p1.md)覆盖自然语言设置、中途聊天和依据新数据回复。便签会作为可见的用户消息进入历史，可能消耗模型额度。当前还不支持取消、改期或重启恢复。
+
+## 接入本地 Codex
+
+需要 Node.js 22.18+、npm，以及与桌面端使用相同账号和数据目录、支持 [`codex queue`](https://learn.chatgpt.com/docs/developer-commands?surface=cli#codex-queue) 的 CLI。在仓库根目录执行 `npm ci --ignore-scripts`。
+
+以下是[项目级 MCP 配置](https://developers.openai.com/codex/mcp/)示例。把路径替换为本机绝对路径，放入已信任的测试项目的 `.codex/config.toml`。配置只用于希望接入的项目。桌面端加载后，在新会话中检查是否提供 `codex_timer` 的 `set_timer` 工具。
+
+```toml
+[mcp_servers.codex_timer]
+command = "/absolute/path/to/node"
+args = ["/absolute/path/to/codex-timer/src/mcp.ts"]
+
+[mcp_servers.codex_timer.env]
+CODEX_BIN = "/absolute/path/to/codex"
+```
+
+- `set_timer(seconds, note)` 每次设置一张独立便签。延时为 1 至 2,147,483 的整数秒，正文最多 4,096 个 UTF-16 单元。目标会话来自宿主的 `_meta.threadId`，工具不接收目标 ID。
+- 返回 `armed`、便签 ID、UTC 到期时间和延时。设置完成后可以结束当前轮次。保持电脑唤醒、桌面端运行、目标会话已加载。排队和模型响应需要额外时间。
+- 每张便签使用一个独立的 Node.js 进程，到点尝试投递一次后退出。进程被终止时没有自动恢复，收件结果不明时也不会重复发送。
+- 状态保存在 `~/.codex-timer/timers.sqlite`，可用 `CODEX_TIMER_HOME` 指定目录。投递完成后清空表中对应的正文值，保留时间与回执。正文会出现在 CLI 参数和会话历史中，请勿写入密钥。
 
 ## 离线验证
 
@@ -16,7 +36,7 @@ npm run check
 npm test
 ```
 
-## 复现实测
+## 复现 P0 固定探针
 
 需要带有 [codex queue](https://learn.chatgpt.com/docs/developer-commands?surface=cli#codex-queue) 的本地 CLI。请使用和桌面应用相同的账号及 Codex 数据目录，保持 Mac 唤醒、桌面应用运行、测试会话已加载。这个样例只适合专门的测试对话。
 
@@ -33,10 +53,6 @@ npm run --silent probe -- "$TEST_THREAD_ID" 15
 
 启动器会打印一条 JSON，包含探针编号、到期时间和回执文件位置，随后退出。计时进程只投递一次固定格式的 `P0-WAKE <随机编号>`。预期在原对话看到 `P0-ACK <同一编号> 山茶-4821`。第二条消息不含校验词，因而可以验证上下文是否保留。
 
-## 组件与边界
+[探针客户端](src/probe.ts) 使用 `node src/mcp.ts --probe`，仅在此模式下暴露 `timer_probe`。临时目录下的回执只记录投递状态，`queued` 表示 CLI 确认入队，实际响应需要在目标对话中核对。
 
-- [测试客户端](src/probe.ts) 把测试会话 ID 放进请求元数据，调用本地 stdio MCP 后关闭连接。它不会改动用户的 MCP 配置。
-- [MCP 服务](src/mcp.ts) 提供 `timer_probe`，工具参数只有整数秒数。目标从宿主传入的 `_meta.threadId` 读取，缺少 ID 会拒绝执行。需要单独启动服务时用 `node src/mcp.ts`。
-- [计时器](src/timer.ts) 等到独立工作进程确认计时后返回。[工作进程](src/worker.ts) 到点后以参数数组执行一次 CLI，随后退出。没有常驻服务、自动重试、额外 App Server 或数据库写入代码。
-- 回执存储在当前用户的临时目录，含测试会话 ID。`armed` 表示已开始计时，`queued` 表示 CLI 已确认入队，`unknown` 表示无法确认，`failed` 表示找不到 CLI。要验证唤醒成功，请核对桌面端新一轮的实际回复。
-- P0 不接受自定义指令，不提供取消、周期触发或重启恢复。计时进程被终止时可能没有最新回执。桌面退出、会话卸载、机器休眠及多设备场景均未验收。
+另见 [P0 桌面实测](docs/p0.md)和 [agent-cron 与 Snooze MCP 对比实测](docs/timer-comparison.md)。

@@ -1,8 +1,8 @@
 {
   "name": "codex-timer",
-  "version": "0.0.1",
+  "version": "0.1.0-alpha.1",
   "private": true,
-  "description": "P0 local probe for timed delivery to an existing Codex desktop conversation",
+  "description": "One-shot local timers that return a note to the originating Codex thread",
   "type": "module",
   "engines": {
     "node": ">=22.18.0"
