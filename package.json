@@ -1,6 +1,6 @@
 {
   "name": "codex-timer",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "private": true,
   "description": "One-shot local timers that return a note to the originating Codex thread",
   "type": "module",

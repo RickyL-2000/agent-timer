@@ -34,6 +34,13 @@ async function connect(env: Record<string, string>) {
   return client;
 }
 
+async function call(client: Client, name: string, args: Record<string, unknown> = {}, thread = threadId) {
+  const result = await client.callTool({ name, arguments: args, _meta: { threadId: thread } });
+  const [content] = result.content as { text: string }[];
+  if (result.isError) throw new Error(content.text);
+  return JSON.parse(content.text);
+}
+
 function rows(dir: string) {
   const db = new DatabaseSync(join(dir, "timers.sqlite"), { readOnly: true });
   try {
@@ -53,15 +60,22 @@ async function finishedRows(dir: string) {
   assert.fail("Timer workers did not finish");
 }
 
-test("only set_timer is public and neither a tool argument nor the environment can supply the target", async t => {
+test("timer tools use only host thread metadata, never arguments or environment", async t => {
   const { env } = await fixture(t);
   const client = await connect(env);
   try {
     const name = "set_timer";
-    assert.deepEqual((await client.listTools()).tools.map(tool => tool.name), [name]);
+    const tools = (await client.listTools()).tools.map(tool => tool.name).sort();
+    assert.deepEqual(tools, ["cancel_timer", "list_timers", "set_timer", "update_timer"]);
+    assert.deepEqual(await call(client, "list_timers"), { timers: [] });
     const valid = { seconds: 1, note: "check" };
-    const missing = await client.callTool({ name, arguments: valid });
-    assert.equal(missing.isError, true);
+    const id = "00000000-0000-4000-8000-000000000002";
+    for (const [tool, args] of Object.entries({
+      set_timer: valid, list_timers: {}, cancel_timer: { id }, update_timer: { id, seconds: 1 },
+    })) {
+      assert.ok((await client.callTool({ name: tool, arguments: args })).isError);
+      await assert.rejects(call(client, tool, { ...args, threadId }));
+    }
     for (const change of [
       { threadId }, { note: "  " }, { note: "a\0b" }, { note: "a".repeat(MAX_NOTE + 1) },
       { seconds: 1.5 }, { seconds: 0 }, { seconds: MAX_SECONDS + 1 },
@@ -73,6 +87,76 @@ test("only set_timer is public and neither a tool argument nor the environment c
   } finally {
     await client.close();
   }
+});
+
+test("listing and edits are scoped to the current chat and survive reconnects", async t => {
+  const { env, log } = await fixture(t);
+  const other = "00000000-0000-4000-8000-000000000003";
+  const first = await connect(env);
+  const a = await call(first, "set_timer", { note: "A", seconds: 60 }).finally(() => first.close());
+  const client = await connect(env);
+  try {
+    assert.deepEqual(await call(client, "list_timers", {}, other), { timers: [] });
+    await assert.rejects(call(client, "cancel_timer", { id: a.id }, other), /No pending timer/);
+    await assert.rejects(call(client, "update_timer", { id: a.id, note: "bad" }, other), /No pending timer/);
+    for (const changes of [{}, { note: " " }, { seconds: 0 }, { seconds: 1.5 }, { note: "bad\0text" }]) {
+      await assert.rejects(call(client, "update_timer", { id: a.id, ...changes }));
+    }
+    const b = await call(client, "set_timer", { note: "B", seconds: 2 });
+    const { timers } = await call(client, "list_timers");
+    assert.deepEqual(timers.map((r: { id: string }) => r.id), [b.id, a.id]);
+    assert.equal(timers[1].note, "A");
+    assert.equal(timers[1].dueAt, a.dueAt);
+    assert.ok(timers[0].remainingSeconds > 0 && timers[0].remainingSeconds <= 2);
+    const renamed = await call(client, "update_timer", { id: a.id, note: "A2" });
+    assert.equal(renamed.dueAt, a.dueAt);
+    assert.equal(renamed.note, "A2");
+    const earlier = await call(client, "update_timer", { id: a.id, seconds: 1 });
+    assert.equal(earlier.id, a.id);
+    assert.equal(earlier.note, "A2");
+    assert.ok(Date.parse(earlier.dueAt) < Date.parse(b.dueAt));
+    assert.deepEqual(await call(client, "cancel_timer", { id: b.id }), { state: "cancelled", id: b.id });
+    await assert.rejects(call(client, "cancel_timer", { id: b.id }), /No pending timer/);
+    await assert.rejects(call(client, "update_timer", { id: b.id, seconds: 5 }), /No pending timer/);
+    const pending = await call(client, "list_timers");
+    assert.equal(pending.timers.length, 1);
+    assert.equal(pending.timers[0].id, a.id);
+    const final = await finishedRows(env.CODEX_TIMER_HOME);
+    const delivered = final.find(row => row.id === a.id)!;
+    assert.equal(delivered.state, "queued");
+    assert.ok(Number(delivered.fired_at) >= Date.parse(earlier.dueAt));
+    assert.ok(Number(delivered.fired_at) < Date.parse(a.dueAt));
+    const cancelled = final.find(row => row.id === b.id)!;
+    assert.equal(cancelled.state, "cancelled");
+    assert.equal(cancelled.note, null);
+    assert.deepEqual(await call(client, "list_timers"), { timers: [] });
+    await assert.rejects(call(client, "cancel_timer", { id: a.id }), /cannot be changed or recalled/);
+    await assert.rejects(call(client, "update_timer", { id: a.id, note: "late" }), /No pending timer/);
+    await delay(Math.max(0, Date.parse(b.dueAt) - Date.now() + 250));
+    const calls = (await readFile(log, "utf8")).trim().split("\n");
+    assert.equal(calls.length, 1);
+    assert.ok(JSON.parse(calls[0])[4].endsWith("\nA2"));
+  } finally {
+    await client.close();
+  }
+});
+
+test("a later deadline and replacement note suppress the original delivery after disconnect", async t => {
+  const { env, log } = await fixture(t);
+  const client = await connect(env);
+  const a = await call(client, "set_timer", { note: "old", seconds: 1 });
+  const changed = await call(client, "update_timer", { id: a.id, seconds: 3, note: "new" })
+    .finally(() => client.close());
+  assert.equal(changed.id, a.id);
+  assert.ok(Date.parse(changed.dueAt) > Date.parse(a.dueAt));
+  await delay(Math.max(0, Date.parse(a.dueAt) - Date.now() + 300));
+  await assert.rejects(stat(log), { code: "ENOENT" });
+  const [row] = await finishedRows(env.CODEX_TIMER_HOME);
+  assert.equal(row.state, "queued");
+  assert.ok(Number(row.fired_at) >= Date.parse(changed.dueAt));
+  const calls = (await readFile(log, "utf8")).trim().split("\n");
+  assert.equal(calls.length, 1);
+  assert.ok(JSON.parse(calls[0])[4].endsWith("\nnew"));
 });
 
 test("parallel notes survive MCP closure, each reaching only its own thread once as literal text", async t => {
