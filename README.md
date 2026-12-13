@@ -4,6 +4,10 @@ English · [简体中文](README.zh-CN.md) · [MIT](LICENSE)
 
 **One-shot timers that bring your agent back to the same chat.** Keep talking while the timer runs. When it fires, Codex can use the latest messages to pick up where you left off. No Schedule is created.
 
+**Currently supports Codex only. Tested on macOS.**
+
+🚧 We're still testing and improving agent-timer. Found a bug or have an idea? [Let us know in an issue](https://github.com/RickyL-2000/agent-timer/issues).
+
 > Use `$agent-timer` to check the build in 10 minutes. If it fails, show me the first error.
 
 ![Two timers in one chat. Codex answers a side question, then reports A +372 and B +34 using updated counts.](docs/media/demo.gif)

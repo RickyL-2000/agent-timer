@@ -4,6 +4,10 @@
 
 **让 Codex 到点回到原对话，继续刚才的任务。** 倒计时期间可以继续聊别的，Codex 回来时能看到这期间的新消息。每张便签只触发一次，不创建 Schedule。
 
+**目前仅支持 Codex，已在 macOS 上验证。**
+
+🚧 这个小工具还在测试和打磨中。遇到问题或有好点子，欢迎[提个 Issue](https://github.com/RickyL-2000/agent-timer/issues)！
+
 > 用 `$agent-timer`，10 分钟后回来看看构建结果。如果失败，告诉我第一条报错。
 
 ![同一对话设置两个计时器。中途 Codex 回答了另一个问题，到点后用更新过的步数分别算出 A +372 和 B +34。](docs/media/demo.zh-CN.gif)
