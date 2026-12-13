@@ -4,7 +4,9 @@
 
 > 现在 A 是 8200 步，B 是 2036 步。用 codex_timer 在 45 秒后回来算 A 的增量，65 秒后回来算 B 的增量。都以这段对话里的最新步数为准。
 
-**P1.2 · 本地试用版。** 可以在当前对话里查询、改期、修改正文和取消。到期的便签会作为可见的用户消息进入历史，可能消耗模型额度。详见[桌面实测](docs/p1.md)。
+**P1.3 · 本地试用版。** 可以在当前对话里查询、改期、修改正文和取消。到期的便签会作为可见的用户消息进入历史，可能消耗模型额度。详见[对话与桌面实测](docs/p1.md)。
+
+配套的 [codex-timer Skill](skills/codex-timer/SKILL.md) 帮助 Codex 判断什么时候该动便签。只为等结果时，结果提前确认就可以取消。约好到点再复查时，提前看过也保留。明确想改却有多张可能的便签时，先问清楚。
 
 ## 管理当前对话的便签
 
@@ -20,6 +22,8 @@
 ## 接入本地 Codex
 
 需要 Node.js 22.18+、npm，以及与桌面端使用相同账号和数据目录、支持 [`codex queue`](https://learn.chatgpt.com/docs/developer-commands?surface=cli#codex-queue) 的 CLI。在仓库根目录执行 `npm ci --ignore-scripts`。
+
+要让测试项目使用这份 Skill，把本仓库的 `skills/codex-timer` 目录复制或链接到该项目的 `.agents/skills/codex-timer`。它可以自动匹配，也可以在对话中点名 `$codex-timer`。实际计时由下面的 MCP 提供。
 
 以下是[项目级 MCP 配置](https://developers.openai.com/codex/mcp/)示例。把路径替换为本机绝对路径，放入已信任的测试项目的 `.codex/config.toml`。配置只用于希望接入的项目。桌面端加载后，在新会话中检查 `codex_timer` 是否提供上表的四个工具。
 
