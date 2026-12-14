@@ -53,13 +53,14 @@ if (process.argv[2] === "--probe") {
   }, async ({ seconds }, extra) => response({ state: "armed", ...await armProbe(extra._meta?.threadId, seconds) }));
 } else {
   server.registerTool("set_timer", {
-    description: "Return to this Codex conversation once after a delay, without creating a Schedule. " +
-      "The note appears as a visible user message and may start a billable turn. " +
-      "After arming, briefly confirm and end the turn. Do not wait or reschedule on wake." + linkHint,
+    description: "For reminders or 'when this job finishes, do X', return to this chat once without a Schedule. " +
+      "Confirm and end the turn so the user can keep chatting. The visible note may start a billable turn. " +
+      "Keep fixed checks one-off. For a requested goal, estimate from progress and verify on wake. " +
+      "Set one next check only if still progressing. Stop on failure, stalls or unverifiable status." + linkHint,
     inputSchema: z.strictObject({
       seconds,
       note: note.describe(
-        "Start with a short action and target. Include the baseline if useful and what to report. " +
+        "Start with a short action and target. For a goal, include the success condition, next action and latest progress. " +
         "Use the latest chat context at wake time. Do not include secrets."),
     }),
     annotations: { readOnlyHint: false, idempotentHint: false },
@@ -79,7 +80,8 @@ if (process.argv[2] === "--probe") {
 
   server.registerTool("update_timer", {
     description: "Change a pending timer in place. Supply seconds from now, a new note, or both. " +
-      "Omitted fields stay unchanged. Ask if the target is ambiguous." + linkHint,
+      "When new evidence materially changes your estimate, move the pending check in place. " +
+      "Keep user-set times unless asked. Omitted fields stay unchanged. Ask if the target is ambiguous." + linkHint,
     inputSchema: z.strictObject({ id, seconds: seconds.optional(), note: note.optional() }),
   }, async ({ id, seconds, note }, extra) => {
     const threadId = requireThread(extra._meta?.threadId);
