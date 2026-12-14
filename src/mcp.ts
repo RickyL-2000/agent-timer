@@ -19,7 +19,7 @@ const response = (data: object) => ({
 
 // The optional viewer provides one local shortcut, shared by all conversations.
 const shortcut = resolve(dirname(databasePath), "Timers.agenttimer");
-const linkHint = " If panelLink is returned, include that Markdown link once in your reply.";
+const linkHint = " If panelLink is returned, include it once. Match the label to the reply language (View timers in English) and keep the path unchanged.";
 
 async function timerResponse(data: object) {
   if (existsSync(shortcut)) {

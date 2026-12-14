@@ -36,6 +36,8 @@
 
 在[侧栏](docs/media/sidebar.png)里可以直接 **延后 5 分钟**、**取消**，或点 **回到对话** 跳到设置它的聊天。首次打开 `Timers.agenttimer` 时，若弹出提示，选择用 Agent Timer 打开。这个快捷文件不包含任何任务内容。
 
+侧栏跟随 Codex 的界面语言。中文环境显示简体中文，其他语言环境显示[英文](docs/media/sidebar.en.png)。便签保留原文。
+
 ## 计划变了，接着说就行
 
 假设你说“10 分钟后查构建，20 分钟后查导出”。[Skill](skills/agent-timer/SKILL.md) 会引导 Codex 根据后续对话调整计时器。

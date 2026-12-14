@@ -32,9 +32,11 @@ Watch the countdowns while Codex answers a math question. Both keep running. You
 
 ## How much time is left?
 
-Click **查看计时器** (View timers) in a reply or choose **+ → Agent Timer** on the right side of a chat. The [sidebar](docs/media/sidebar.png) shows this chat's countdowns first, followed by timers from other chats. No extra message needed.
+Click **View timers** in a reply or choose **+ → Agent Timer** on the right side of a chat. The [sidebar](docs/media/sidebar.en.png) shows this chat's countdowns first, followed by timers from other chats. No extra message needed.
 
-Add five minutes, cancel a timer, or jump back to the chat that set it. The sidebar currently uses Chinese labels. If prompted, open `Timers.agenttimer` with Agent Timer. This shortcut contains no task data.
+Add five minutes, cancel a timer, or jump back to the chat that set it. If prompted, open `Timers.agenttimer` with Agent Timer. This shortcut contains no task data.
+
+The sidebar follows the Codex interface language. It uses Simplified Chinese for Chinese locales and English otherwise. Your notes stay in their original language.
 
 ## Change plans in the same chat
 

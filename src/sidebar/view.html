@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -51,14 +51,14 @@
 <body>
 <main>
   <header>
-    <h1>计时器 <span id="count"></span></h1>
-    <button id="refresh" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v6h-6M4 19v-6h6"/><path d="M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4"/></svg>刷新</button>
+    <h1><span data-label="title"></span> <span id="count"></span></h1>
+    <button id="refresh" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v6h-6M4 19v-6h6"/><path d="M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4"/></svg><span data-label="refresh"></span></button>
   </header>
-  <p id="scope">本机所有会话 · 按到期时间排列</p>
-  <p id="notice" role="status" hidden></p>
+  <p id="scope" data-label="all"></p>
+  <p id="notice" role="status" hidden><span id="message"></span><span id="detail"></span></p>
   <section id="list"></section>
-  <p id="status" role="status">正在读取计时器…</p>
-  <button id="example" hidden>预览示例</button>
+  <p id="status" role="status" data-label="loading"></p>
+  <button id="example" data-label="preview" hidden></button>
 </main>
 <template id="row">
   <article>
@@ -66,9 +66,9 @@
     <div class="task">
       <span></span><small></small>
       <div class="actions">
-        <button class="jump">回到对话 ↗</button>
-        <button class="postpone">延后 5 分钟</button>
-        <button class="cancel">取消</button>
+        <button class="jump" data-label="jump"></button>
+        <button class="postpone" data-label="postpone"></button>
+        <button class="cancel" data-label="cancel"></button>
       </div>
     </div>
     <time></time>
@@ -77,17 +77,81 @@
 <script type="module">
   const $ = id => document.getElementById(id);
   const pad = n => String(n).padStart(2, "0");
-  const clock = new Intl.DateTimeFormat("zh-CN", {hour:"2-digit", minute:"2-digit", second:"2-digit", hourCycle:"h23"});
+  const labels = {
+    title: ["计时器", "Timers"],
+    refresh: ["刷新", "Refresh"],
+    all: ["本机所有会话", "All chats on this device"],
+    loading: ["正在读取计时器…", "Loading timers…"],
+    empty: ["暂无待触发的计时器", "No active timers"],
+    preview: ["预览示例", "Preview examples"],
+    exit: ["退出示例", "Exit preview"],
+    demo: ["示例 · 不会发送消息", "Preview · No messages will be sent"],
+    current: ["当前对话", "This chat"],
+    source: ["发起对话", "Original chat"],
+    others: ["其他对话", "Other chats"],
+    noneHere: ["当前对话暂无计时器", "No timers in this chat"],
+    noneSource: ["发起对话暂无计时器", "No timers in the original chat"],
+    overdue: ["已到期 · 待发送", "Due · Waiting to send"],
+    today: ["今天", "today"],
+    jump: ["回到对话 ↗", "Open chat ↗"],
+    postpone: ["延后 5 分钟", "+5 min"],
+    cancel: ["取消", "Cancel"],
+    confirm: ["确认取消", "Confirm cancel"],
+    cancelled: ["已取消", "Timer canceled"],
+    postponed: ["已延后 5 分钟", "Added 5 minutes"],
+    openFailed: ["桌面端未打开对话，可复制链接", "Couldn’t open the chat. Copy this link"],
+    editFailed: ["未能确认更改，请刷新后核对。", "Couldn’t confirm the change. Refresh to check."],
+    refreshFailed: ["未能刷新，请稍后再试。", "Couldn’t refresh. Try again shortly."],
+    loadFailed: ["未能读取计时器，请重新打开面板", "Couldn’t load timers. Reopen the panel."],
+    build: ["检查构建 #43。失败就列出第一条错误。", "Check build #43. If it fails, show the first error."],
+    staging: ["确认测试环境能否访问", "Check whether staging is back online"],
+    tests: ["整理回归测试结果", "Summarize regression test results"],
+  };
+  let hostLocale, locale, clock, calendar;
+  const t = key => labels[key][locale === "zh-CN" ? 0 : 1];
   let active = [], demo = false, latest, requestId = 0, ready = false, busy = false;
   let sourceThread, hostThread, editVersion = 0;
   const requests = new Map();
+
+  function label(element, key) {
+    element.dataset.label = key;
+    element.textContent = t(key);
+  }
+
+  function localize(root) {
+    for (const el of root.querySelectorAll("[data-label]")) el.textContent = t(el.dataset.label);
+  }
+
+  function preferredLocale() {
+    for (const raw of [hostLocale, navigator.language]) {
+      if (!raw || raw === "auto") continue;
+      try {
+        const tag = new Intl.Locale(raw.replaceAll("_", "-"));
+        if (tag.language === "zh") return "zh-CN";
+        return tag.language === "en" ? tag.baseName : "en";
+      } catch { /* Try the browser if the host sent an invalid tag. */ }
+    }
+    return "en";
+  }
+
+  function applyLocale() {
+    const next = preferredLocale();
+    if (next === locale) return;
+    locale = next;
+    document.documentElement.lang = locale;
+    clock = new Intl.DateTimeFormat(locale, { timeStyle: "medium" });
+    calendar = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" });
+    localize(document);
+    for (const row of active) row.updateText();
+    tick();
+  }
 
   function tick() {
     const now = Date.now();
     for (const {armedAt, dueAt, ring, time, postpone, cancel} of active) {
       const left = Math.max(0, Math.ceil((dueAt - now) / 1000));
       const hours = Math.floor(left / 3600);
-      time.textContent = left ? (hours ? hours + ":" : "") + pad(Math.floor(left / 60) % 60) + ":" + pad(left % 60) : "已到期 · 待发送";
+      time.textContent = left ? (hours ? hours + ":" : "") + pad(Math.floor(left / 60) % 60) + ":" + pad(left % 60) : t("overdue");
       postpone.disabled = !left || busy;
       cancel.disabled = busy;
       time.classList.toggle("overdue", left === 0);
@@ -103,25 +167,25 @@
 
   function show(timers) {
     $("count").textContent = timers.length || "";
-    $("scope").textContent = demo ? "示例 · 不会发送消息" : "本机所有会话";
+    label($("scope"), demo ? "demo" : "all");
     $("example").hidden = !demo && timers.length > 0;
-    $("example").textContent = demo ? "退出示例" : "预览示例";
+    label($("example"), demo ? "exit" : "preview");
     $("status").hidden = timers.length > 0;
-    $("status").textContent = "暂无待触发的计时器";
+    label($("status"), "empty");
     $("list").replaceChildren();
     active = [];
     const current = demo ? "here" : sourceThread || hostThread;
     const here = timers.filter(t => t.threadId === current);
     const others = timers.filter(t => t.threadId !== current);
-    if (current && !here.length && others.length) {
-      $("scope").textContent = (sourceThread ? "发起对话" : "当前对话") + "暂无计时器";
+    if (!demo && current && !here.length && others.length) {
+      label($("scope"), sourceThread ? "noneSource" : "noneHere");
     }
-    for (const [items, heading] of [[here, sourceThread && !demo ? "发起对话" : "当前对话"], [others, "其他对话"]]) {
+    for (const [items, heading] of [[here, sourceThread && !demo ? "source" : "current"], [others, "others"]]) {
       if (!items.length) continue;
       if (current) {
-        const label = document.createElement("h2");
-        label.textContent = heading;
-        $("list").append(label);
+        const title = document.createElement("h2");
+        label(title, heading);
+        $("list").append(title);
       }
       for (const item of items) addRow(item, items === here);
     }
@@ -129,13 +193,19 @@
   }
 
   function addRow(item, here) {
-    const {note, armedAt, dueAt, threadId} = item;
+    const {armedAt, dueAt, threadId} = item;
     const row = $("row").content.firstElementChild.cloneNode(true);
+    localize(row);
     const text = row.querySelector("span"), due = new Date(dueAt);
-    text.textContent = shortTitle(note);
-    text.title = note;
-    const day = due.toDateString() === new Date().toDateString() ? "今天" : (due.getMonth()+1)+"月"+due.getDate()+"日";
-    row.querySelector("small").textContent = day + " " + clock.format(due) + " 到期";
+    function updateText() {
+      const note = item.example ? t(item.example) : item.note;
+      text.textContent = shortTitle(note);
+      text.title = note;
+      const day = due.toDateString() === new Date().toDateString() ? t("today") : calendar.format(due);
+      const at = clock.format(due);
+      row.querySelector("small").textContent = locale === "zh-CN" ? day + " " + at + " 到期" : "Due " + day + " at " + at;
+    }
+    updateText();
     const jump = row.querySelector(".jump"), postpone = row.querySelector(".postpone"), cancel = row.querySelector(".cancel");
     jump.hidden = demo || (here && !sourceThread);
     jump.onclick = async () => {
@@ -144,33 +214,34 @@
         const response = await request("ui/open-link", {url});
         if (response?.isError) throw Error();
       } catch {
-        notify("桌面端未打开对话，可复制链接 " + url);
+        notify("openFailed", url);
       }
     };
     postpone.onclick = () => edit(item, "postpone");
     cancel.onclick = () => {
       if (cancel.classList.contains("confirm")) return edit(item, "cancel");
       cancel.classList.add("confirm");
-      cancel.textContent = "确认取消";
-      setTimeout(() => { cancel.classList.remove("confirm"); cancel.textContent = "取消"; }, 4000);
+      label(cancel, "confirm");
+      setTimeout(() => { cancel.classList.remove("confirm"); label(cancel, "cancel"); }, 4000);
     };
     $("list").append(row);
-    active.push({armedAt, dueAt, ring:row.querySelector(".ring"), time:row.querySelector("time"), postpone, cancel});
+    active.push({armedAt, dueAt, ring:row.querySelector(".ring"), time:row.querySelector("time"), postpone, cancel, updateText});
   }
 
   let examples = [];
   $("example").onclick = () => {
     demo = !demo;
     const now = Date.now();
-    examples = [[284,"检查构建 #43。失败就列出第一条错误。","here"],[822,"确认测试环境能否访问","here"],[472,"整理回归测试结果","other"]]
-      .map(([seconds,note,threadId]) => ({note, threadId, armedAt:now - 310000, dueAt:now + seconds*1000}));
+    examples = [[284,"build","here"],[822,"staging","here"],[472,"tests","other"]]
+      .map(([seconds,example,threadId]) => ({example, threadId, armedAt:now - 310000, dueAt:now + seconds*1000}));
     notify("");
     show(demo ? examples : latest);
   };
 
-  function notify(message) {
-    $("notice").hidden = !message;
-    $("notice").textContent = message;
+  function notify(key, detail) {
+    $("notice").hidden = !key;
+    if (key) label($("message"), key);
+    $("detail").textContent = detail ? " " + detail : "";
   }
 
   function receive(result) {
@@ -198,9 +269,9 @@
     const {id, dueAt, threadId} = item;
     try {
       receive(await request("tools/call", {name:"edit_visible_timer", arguments:{id, threadId, dueAt, action}}));
-      notify(action === "cancel" ? "已取消" : "已延后 5 分钟");
+      notify(action === "cancel" ? "cancelled" : "postponed");
     } catch {
-      notify("未能确认更改，请刷新后核对。");
+      notify("editFailed");
     } finally {
       busy = false;
       tick();
@@ -230,18 +301,27 @@
       const response = await request("tools/call", {name:"timer_snapshot", arguments:{}});
       if (version === editVersion) receive(response);
     } catch {
-      if (version === editVersion) notify("未能刷新，请稍后再试。");
+      if (version === editVersion) notify("refreshFailed");
     } finally {
       $("refresh").disabled = false;
     }
   }
 
   function onContext(context) {
+    // Host notifications are partial. A theme or size change must not reset the language.
+    if (context && "locale" in context) {
+      hostLocale = context.locale;
+      applyLocale();
+    }
     const link = context?.["openai/deepLink"];
     if (!link) return;
-    sourceThread = /^\/chat\/([a-f0-9-]{36})$/i.exec(link.url)?.[1];
+    const thread = /^\/chat\/([a-f0-9-]{36})$/i.exec(link.url)?.[1];
+    if (thread === sourceThread) return;
+    sourceThread = thread;
     if (latest && !demo) show(latest);
   }
+  applyLocale();
+  window.addEventListener("languagechange", applyLocale);
   $("refresh").onclick = () => { notify(""); refresh(); };
   document.addEventListener("visibilitychange", refresh);
   window.addEventListener("message", ({source, data}) => {
@@ -264,7 +344,7 @@
     setInterval(tick, 1000);
     setInterval(refresh, 10000);
   } catch {
-    $("status").textContent = "未能读取计时器，请重新打开面板";
+    label($("status"), "loadFailed");
   }
 </script>
 </body>
