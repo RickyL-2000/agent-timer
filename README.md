@@ -2,22 +2,48 @@
 
 English · [简体中文](README.zh-CN.md) · [Install](#install) · [MIT](LICENSE)
 
-> `$agent-timer` Check my latest build in 10 minutes. If it fails, find the first error.
+**Tell Codex what to wait for, then keep chatting.**
 
-**Keep chatting. Codex comes back on its own.** It checks once in this chat. No Schedule to create or delete.
+> `$agent-timer` When this training run succeeds, run the smoke tests.
 
-Check **in 10 minutes** → agent-timer<br>
-Check **every 10 minutes** → [Schedule](https://learn.chatgpt.com/docs/automations?surface=app)
+Codex checks progress, decides when to come back and sets a local timer. The turn ends, so you can keep using this chat. No Schedule needed.
 
-🚧 **Codex only. Tested on macOS.** Still a work in progress. [Feedback welcome!](https://github.com/RickyL-2000/agent-timer/issues)
+In our [training simulation](docs/p2.md), Codex set a **10-hour timer**. Two hours in, we mentioned that training was twice as fast. Codex verified the speedup, worked out there were **4 hours left** and moved the check to hour 6 on its own.
 
-## What if I rerun the build?
+🚧 **Codex only · Tested on macOS · Alpha.** Install from [`main`](#install) for the training example and grouped sidebar. [Feedback welcome!](https://github.com/RickyL-2000/agent-timer/issues)
 
-You set the timer during **#42**, mention the new build **#43**, then change the subject. Codex sees your update and checks **#43**.
+## What happens when the timer fires?
+
+Each timer sends one visible note back to this chat. Your wording matters.
+
+- **“Check once in 10 minutes.”** Codex reports what it finds, even if the job is still running.
+- **“Run the tests when training succeeds.”** Codex checks for success before testing. If training is still progressing, it can set another timer based on the latest speed. The [skill](skills/agent-timer/SKILL.md) tells Codex to stop and explain if the job fails, stalls or can’t be verified.
+
+The local countdown uses no model tokens. Codex can learn about changes when you chat or a check runs. It needs access to the job status and test command.
+
+## When should I use a timer?
+
+| What you want | What fits |
+| --- | --- |
+| “The build needs another minute. I’ll wait here.” | Native [`sleep`](https://github.com/openai/codex/pull/55644) keeps the current turn open. You can steer Codex mid-wait. |
+| “Run tests after training. Meanwhile, let’s debug the data loader.” | **agent-timer** leaves the chat free. You can move or cancel each countdown separately. |
+| “Check training every 30 minutes until it finishes.” | [Schedule](https://learn.chatgpt.com/docs/automations?surface=app#schedule-a-task-inside-a-chat) runs at a set interval and can also use this chat’s context. |
+| “Book a review with the team at 3 pm.” | A [calendar plugin](https://chatgpt.com/plugins/plugin_connector_1p_f8509de903288191b14a160c6c5d20b0) puts the meeting on the calendar. |
+
+For short waits, you can let Codex choose. To free up the chat right away, ask for `$agent-timer` explicitly.
+
+<details>
+<summary>Example · What if I rerun the build?</summary>
+
+> `$agent-timer` Check the latest build in 10 minutes. If it fails, find the first error.
+
+You set the timer during **#42**, mention the new build **#43**, then change the subject. Codex uses your update and checks **#43**.
 
 ![Three illustrated steps. You ask for one check, mention a new build while chatting, and Codex returns with the first error from build 43.](docs/media/build.gif)
 
 *[View the 15-second illustration](docs/media/build.gif) · This example assumes Codex can read your build logs.*
+
+</details>
 
 <details>
 <summary>Desktop test · Two timers in one chat</summary>
@@ -69,7 +95,7 @@ Setup installs the timer tools, skill and sidebar together. The sidebar needs a 
 
 Once Codex confirms, send “Actually, green. Wait for the timer.” When it comes back, it should say **green**.
 
-**Keep your Mac awake, Codex running and the chat loaded.** The note appears as a user message and can start a turn that uses model quota. Queueing and inference take extra time. Keep secrets out of notes.
+**Keep your Mac awake, Codex running and the chat loaded.** Each check adds a visible user message and can use model quota. Queueing and inference take extra time. Keep secrets out of notes.
 
 <details>
 <summary>Update, choose a CLI or install for just one project</summary>

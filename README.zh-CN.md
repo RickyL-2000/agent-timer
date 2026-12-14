@@ -2,22 +2,48 @@
 
 [English](README.md) · 简体中文 · [安装](#安装) · [MIT 许可](LICENSE)
 
+**告诉 Codex 等什么，你就能接着聊。**
+
+> `$agent-timer` 等这次训练成功，帮我跑一遍冒烟测试。
+
+Codex 会根据进度估算什么时候回来，设好本地计时器就结束这一轮。你可以在原对话里聊别的，无需创建 Schedule。
+
+在一次[模拟训练](docs/p2.md#模拟训练)中，Codex 先设了 **10 小时**的计时器。跑了两小时，我们说训练速度翻倍了。Codex 核实后算出**还剩 4 小时**，主动把检查时间提前到了第 6 小时。
+
+🚧 **目前仅支持 Codex，已在 macOS 上验证，仍在测试中。** 训练示例和分组侧栏请从 [`main` 安装](#安装)。欢迎[提个 Issue](https://github.com/RickyL-2000/agent-timer/issues)！
+
+## 到点了，Codex 会做什么？
+
+每个计时器只往原对话投递一条可见便签。接下来怎么做，取决于你当初怎么说。
+
+- **“10 分钟后查一次。”** 到点报告进度，即使还在跑也不再约下一次。
+- **“训练成功后跑测试。”** Codex 会先核实结果。如果训练仍在推进，它可以根据最新进度再约一次检查。失败、停滞或查不清时，[Skill](skills/agent-timer/SKILL.md) 会引导它停下来说明情况。
+
+本地倒计时不消耗模型 token。Codex 在聊天或到点检查时才会获知新进度。这个例子需要它能查询训练状态，也知道怎么跑测试。
+
+## 什么时候适合用计时器？
+
+| 你想做什么 | 适合用什么 |
+| --- | --- |
+| “构建还有一分钟，我就在这儿等结果。” | 原生 [`sleep`](https://github.com/openai/codex/pull/55644) 让当前这一轮继续等待，中途也能用 Steer 插话。 |
+| “训练成功后跑测试。我们先聊聊数据加载怎么优化。” | **agent-timer** 让你继续用这个对话。每个倒计时都能独立改期、取消。 |
+| “每半小时查一次训练，直到结束。” | [Schedule](https://learn.chatgpt.com/docs/automations?surface=app#schedule-a-task-inside-a-chat) 按固定节奏检查，也可以沿用当前对话的上下文。 |
+| “下午三点约团队一起评审结果。” | [日历插件](https://chatgpt.com/plugins/plugin_connector_1p_f8509de903288191b14a160c6c5d20b0) 把评审会安排到日历上。 |
+
+只等一小会儿，可以让 Codex 自己选。想马上接着聊，就在请求里写上 `$agent-timer`。
+
+<details>
+<summary>使用示例 · 构建重跑了，会查哪一次？</summary>
+
 > `$agent-timer` 10 分钟后回来看看最新的构建。要是失败了，帮我找出第一条报错。
-
-**你接着聊，Codex 到点自己回来。** 在原对话里查一次就结束，不用创建或清理 Schedule。
-
-**10 分钟后**查一次 → agent-timer<br>
-**每 10 分钟**查一次 → [Schedule](https://learn.chatgpt.com/docs/automations?surface=app)
-
-🚧 **目前仅支持 Codex，已在 macOS 上验证。** 这个小工具还在测试和打磨中，欢迎[提个 Issue](https://github.com/RickyL-2000/agent-timer/issues)！
-
-## 构建重跑了，会查哪一次？
 
 设好计时器时，构建 **#42** 还在跑。你说了句“重跑了，现在是 **#43**”，又聊起了别的。到点后，Codex 查的是 **#43**。
 
 ![三步情景演示。约好十分钟后查构建，中途换了构建又聊了别的，Codex 到点回来找出了新构建 #43 的第一条报错。](docs/media/build.zh-CN.gif)
 
 *[放大看 15 秒情景演示](docs/media/build.zh-CN.gif) · 示例假设 Codex 可以读取构建日志。*
+
+</details>
 
 <details>
 <summary>桌面实测 · 在同一个对话里同时跑两个计时器</summary>
@@ -69,7 +95,7 @@ npm run setup
 
 等它确认后，再发一句“改成绿色，到点再答”。等计时结束，看看它回来时回答的是不是**绿色**。
 
-**请保持 Mac 唤醒、Codex 运行、对话已加载。** 到点后便签会作为用户消息出现在对话里，可能开启新一轮对话并消耗模型额度。排队和推理需要额外时间。请勿在便签中写入密钥。
+**请保持 Mac 唤醒、Codex 运行、对话已加载。** 每次到点检查都会在对话里留下一条可见的用户消息，可能消耗模型额度。排队和推理需要额外时间。请勿在便签中写入密钥。
 
 <details>
 <summary>更新、指定 CLI 或只给一个项目安装</summary>
