@@ -119,12 +119,12 @@
     editFailed: ["未能确认更改，请刷新后核对。", "Couldn’t confirm the change. Refresh to check."],
     refreshFailed: ["未能刷新，请稍后再试。", "Couldn’t refresh. Try again shortly."],
     loadFailed: ["未能读取计时器，请重新打开面板", "Couldn’t load timers. Reopen the panel."],
-    build: ["检查构建 #43。失败就列出第一条错误。", "Check build #43. If it fails, show the first error."],
+    gpu: ["检查 GPU 利用率", "Check GPU utilization"],
     staging: ["确认测试环境能否访问", "Check whether staging is back online"],
     tests: ["整理回归测试结果", "Summarize regression test results"],
-    training: ["训练结束后跑测试", "Run tests when training finishes"],
+    training: ["训练结束后跑 benchmark", "Benchmark the final checkpoint"],
     evaluation: ["查看评测结果", "Review evaluation results"],
-    faster: ["优化训练速度", "Speed up training"],
+    faster: ["训练吞吐分析", "Training throughput"],
     regression: ["回归测试", "Regression tests"],
     deploy: ["预发布环境", "Staging deployment"],
   };
@@ -292,7 +292,7 @@
   $("example").onclick = () => {
     demo = !demo;
     const now = Date.now();
-    examples = [[284,"build","here"],[472,"training","faster","Model Lab"],[822,"tests","regression","Model Lab"],
+    examples = [[14400,"training","here"],[472,"gpu","faster","Model Lab"],[822,"tests","regression","Model Lab"],
       [1130,"evaluation","faster","Model Lab"],[2040,"staging","deploy","Website"]]
       .map(([seconds,example,chat,project]) => ({example, threadId:chat, chat, project, projectKey:project,
         armedAt:now - 310000, dueAt:now + seconds*1000}));

@@ -4,11 +4,15 @@ English · [简体中文](README.zh-CN.md) · [Install](#install) · [MIT](LICEN
 
 **Tell Codex what to wait for, then keep chatting.**
 
-> `$agent-timer` When this training run succeeds, run the smoke tests.
+> `$agent-timer` When training finishes, run the benchmark.
 
-Codex checks progress, decides when to come back and sets a local timer. The turn ends, so you can keep using this chat. No Schedule needed.
+Codex estimates when to check back, sets a local timer and leaves this chat free. No Schedule needed.
 
-In our [training simulation](docs/p2.md), Codex set a **10-hour timer**. Two hours in, we mentioned that training was twice as fast. Codex verified the speedup, worked out there were **4 hours left** and moved the check to hour 6 on its own.
+Two hours into a **10-hour run**, you mention that training is now twice as fast. Codex checks the numbers and moves the timer to **hour 6**. You never asked it to reschedule.
+
+![You mention that training sped up. Codex moves the check from hour 10 to hour 6, checks again when 183 steps remain and runs the benchmark once the final checkpoint is ready.](docs/media/training.gif)
+
+*[Simulation notes](docs/p2.md) · Real timers, simulated training and benchmark. The animation skips ahead.*
 
 🚧 **Codex only · Tested on macOS · Alpha.** Install from [`main`](#install) for the training example and grouped sidebar. [Feedback welcome!](https://github.com/RickyL-2000/agent-timer/issues)
 
@@ -17,33 +21,20 @@ In our [training simulation](docs/p2.md), Codex set a **10-hour timer**. Two hou
 Each timer sends one visible note back to this chat. Your wording matters.
 
 - **“Check once in 10 minutes.”** Codex reports what it finds, even if the job is still running.
-- **“Run the tests when training succeeds.”** Codex checks for success before testing. If training is still progressing, it can set another timer based on the latest speed. The [skill](skills/agent-timer/SKILL.md) tells Codex to stop and explain if the job fails, stalls or can’t be verified.
+- **“When training finishes, run the benchmark.”** Codex checks that training finished normally and the final checkpoint is ready. If training is still progressing, it can set another timer based on the latest speed. The [skill](skills/agent-timer/SKILL.md) tells Codex to stop and explain if the job fails, stalls or can’t be verified.
 
-The local countdown uses no model tokens. Codex can learn about changes when you chat or a check runs. It needs access to the job status and test command.
+The local countdown uses no model tokens. Codex can learn about changes when you chat or a check runs. It needs access to the training status and benchmark command.
 
 ## When should I use a timer?
 
 | What you want | What fits |
 | --- | --- |
-| “The build needs another minute. I’ll wait here.” | Native [`sleep`](https://github.com/openai/codex/pull/55644) keeps the current turn open. You can steer Codex mid-wait. |
-| “Run tests after training. Meanwhile, let’s debug the data loader.” | **agent-timer** leaves the chat free. You can move or cancel each countdown separately. |
+| “Training has about a minute left. I’ll wait here.” | Native [`sleep`](https://github.com/openai/codex/pull/55644) keeps the current turn open. You can steer Codex mid-wait. |
+| “Run the benchmark after training. Let’s debug the data loader in the meantime.” | **agent-timer** leaves the chat free. You can move or cancel each countdown separately. |
 | “Check training every 30 minutes until it finishes.” | [Schedule](https://learn.chatgpt.com/docs/automations?surface=app#schedule-a-task-inside-a-chat) runs at a set interval and can also use this chat’s context. |
 | “Book a review with the team at 3 pm.” | A [calendar plugin](https://chatgpt.com/plugins/plugin_connector_1p_f8509de903288191b14a160c6c5d20b0) puts the meeting on the calendar. |
 
 For short waits, you can let Codex choose. To free up the chat right away, ask for `$agent-timer` explicitly.
-
-<details>
-<summary>Example · What if I rerun the build?</summary>
-
-> `$agent-timer` Check the latest build in 10 minutes. If it fails, find the first error.
-
-You set the timer during **#42**, mention the new build **#43**, then change the subject. Codex uses your update and checks **#43**.
-
-![Three illustrated steps. You ask for one check, mention a new build while chatting, and Codex returns with the first error from build 43.](docs/media/build.gif)
-
-*[View the 15-second illustration](docs/media/build.gif) · This example assumes Codex can read your build logs.*
-
-</details>
 
 <details>
 <summary>Desktop test · Two timers in one chat</summary>
@@ -66,12 +57,12 @@ The sidebar follows the Codex interface language. It uses Simplified Chinese for
 
 ## Change plans in the same chat
 
-Say “Check the build in 10 minutes and the export in 20.” The [skill](skills/agent-timer/SKILL.md) helps Codex decide what to do next.
+Say “Check GPU usage in 10 minutes and the dataset export in 20.” The [skill](skills/agent-timer/SKILL.md) helps Codex decide what to do next.
 
 | You say | How Codex can respond |
 | --- | --- |
 | “What are we waiting for?” | List both timers and the time left on each. |
-| “Give the build another 5 minutes.” | Move just the build check back 5 minutes. |
+| “Push the GPU check back 5 minutes.” | Move only the GPU check. |
 | “The export finished. I opened the file and it looks good.” | Cancel the check if its only purpose was to wait for that file. |
 | “Cancel that one.” | If both are plausible, ask which one first. |
 
