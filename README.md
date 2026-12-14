@@ -30,6 +30,12 @@ Watch the countdowns while Codex answers a math question. Both keep running. You
 
 </details>
 
+## How much time is left?
+
+Click **查看计时器** (View timers) in a reply or choose **+ → Agent Timer** on the right side of a chat. The [sidebar](docs/media/sidebar.png) shows this chat's countdowns first, followed by timers from other chats. No extra message needed.
+
+Add five minutes, cancel a timer, or jump back to the chat that set it. The sidebar currently uses Chinese labels. If prompted, open `Timers.agenttimer` with Agent Timer. This shortcut contains no task data.
+
 ## Change plans in the same chat
 
 Say “Check the build in 10 minutes and the export in 20.” The [skill](skills/agent-timer/SKILL.md) helps Codex decide what to do next.
@@ -55,7 +61,7 @@ cd agent-timer
 npm run setup
 ```
 
-Restart Codex and try this in a new chat.
+Setup installs the timer tools, skill and sidebar together. The sidebar needs a Codex CLI and desktop app with local plugin support. Try this in a new chat. If the panel is missing or stuck loading, restart Codex.
 
 > `$agent-timer` In 30 seconds, tell me the last color I mentioned. So far it's blue.
 
@@ -68,7 +74,7 @@ Once Codex confirms, send “Actually, green. Wait for the timer.” When it com
 
 Run `npm run setup` again to update. To select a CLI, use `CODEX_BIN=/absolute/path/to/codex npm run setup`. The installer copies the runtime to `~/.local/share/agent-timer/`, installs locked production dependencies, registers the user-level `agent-timer` MCP server and links the skill at `~/.agents/skills/agent-timer`.
 
-For a single project, skip the user-level installer. Run `npm ci --ignore-scripts` in this repository and copy or link `skills/agent-timer` to `.agents/skills/agent-timer` in the target project. Add this [project configuration](https://developers.openai.com/codex/mcp/) to the trusted project's `.codex/config.toml`, replacing the three paths.
+For a single project, you can install the timer tools and skill manually without the user-level sidebar. Run `npm ci --ignore-scripts` in this repository and copy or link `skills/agent-timer` to `.agents/skills/agent-timer` in the target project. Add this [project configuration](https://developers.openai.com/codex/mcp/) to the trusted project's `.codex/config.toml`, replacing the three paths.
 
 ```toml
 [mcp_servers.agent-timer]
@@ -87,7 +93,7 @@ To undo a manual install, cancel pending timers and remove the project configura
 
 Double-click [uninstall.command](uninstall.command) or run `npm run remove` from the repository root. Restart Codex.
 
-This cancels **all pending timers across chats in the configured store** and removes the MCP registration, skill link and managed runtime. Local history and messages already sent are kept.
+This cancels **all pending timers across chats in the configured store** and removes the MCP registration, skill link, sidebar plugin, local marketplace, shortcut and managed runtime. Local history and messages already sent are kept.
 
 <details>
 <summary>MCP tools, delivery and storage</summary>
@@ -98,6 +104,8 @@ This cancels **all pending timers across chats in the configured store** and rem
 | `list_timers()` | List pending timers in this chat by deadline, with IDs, notes, UTC times and seconds remaining. |
 | `update_timer(id, seconds?, note?)` | A new delay starts now. Editing only the note keeps the deadline. |
 | `cancel_timer(id)` | Cancel a pending timer. Delivery can't be recalled once it starts. |
+
+These four tools operate within the current chat. The sidebar plugin `agent-timer-view@timer-local` reads the same local database. While visible, it refreshes the list every 10 seconds and updates countdowns every second. Opening and refreshing the sidebar sends no chat messages.
 
 Each timer uses a local Node.js worker that calls `codex queue` once at the deadline. The worker exits after sending or cancellation. Killed workers don't restart automatically. Delays are 1–2,147,483 whole seconds. Notes can contain up to 4,096 UTF-16 code units.
 

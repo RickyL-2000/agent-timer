@@ -1,6 +1,6 @@
 {
   "name": "agent-timer",
-  "version": "0.1.0-alpha.2",
+  "version": "0.2.0-alpha.1",
   "private": true,
   "repository": "github:RickyL-2000/agent-timer",
   "description": "One-shot local timers that return a note to the originating Codex thread",

@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Timer</title>
+<style>
+  :root { color-scheme:light dark; --ink:light-dark(#192321,#edf5f2); --mute:light-dark(#62716e,#a1afab);
+    --accent:light-dark(#027965,#69dac2); --line:light-dark(#dfe7e4,#39433f); --wash:light-dark(#eff8f5,#172e27) }
+  * { box-sizing:border-box }
+  body { margin:0; font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color:var(--ink); background:transparent }
+  main { margin:auto; max-width:720px; padding:clamp(18px,5vw,44px) }
+  header,article { display:flex; align-items:center; gap:12px }
+  h1 { font-size:22px; letter-spacing:-.5px; margin:0 }
+  #count { color:var(--mute); font-size:16px; font-weight:500 }
+  button { background:none; font:inherit; color:var(--accent); border:0; cursor:pointer; border-radius:9px; padding:6px 10px }
+  button:hover { background:var(--wash) }
+  #refresh { margin-left:auto; display:flex; align-items:center; gap:5px; color:var(--mute) }
+  #scope,small { color:var(--mute); font-size:13px }
+  #scope { margin:2px 0 22px }
+  #status { text-align:center; margin:36px 0 8px; color:var(--mute) }
+  #example { display:block; margin:auto }
+  [hidden] { display:none!important }
+  article { padding:20px 14px; border-bottom:1px solid var(--line) }
+  article:first-of-type { border:none; background:var(--wash); border-radius:16px; padding:24px 14px }
+  article:last-child { border-bottom:0 }
+  .ring { flex:none; width:34px; height:34px; background:conic-gradient(var(--accent) var(--left),var(--line) 0);
+    border-radius:50%; mask:radial-gradient(closest-side,#0000 78%,#000 81% 97%,#0000 100%) }
+  .task { flex:auto; min-width:0; overflow-wrap:anywhere; font-size:15px }
+  .task span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-weight:550 }
+  time { font-size:20px; line-height:1.2; letter-spacing:-.4px; font-weight:550; font-variant-numeric:tabular-nums; white-space:nowrap }
+  article:first-of-type time { color:var(--accent); font-size:26px }
+  article time.overdue { color:light-dark(#ac5406,#ffbd7a); font-size:14px }
+  h2 { font-size:14px; margin:22px 0 8px; font-weight:600 }
+  .task small { display:block; margin-top:2px }
+  .actions { display:flex; flex-wrap:wrap; gap:4px 16px; margin-top:6px }
+  .actions button { font-size:13px; padding:3px 0 }
+  .actions button:hover { text-decoration:underline }
+  .actions .cancel { color:var(--mute) }
+  .actions .confirm { color:light-dark(#ad3118,#ffa691) }
+  .actions button:disabled { opacity:.5; cursor:default }
+  #notice { color:var(--mute); overflow-wrap:anywhere }
+  @media(max-width:490px) {
+    article, article:first-of-type { padding:16px 12px; display:grid; grid-template-columns:22px 1fr; gap:8px }
+    .ring { width:22px; height:22px }
+    .task { grid-column:1/-1; grid-row:2 }
+    time { grid-row:1; grid-column:2 }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>计时器 <span id="count"></span></h1>
+    <button id="refresh" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v6h-6M4 19v-6h6"/><path d="M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4"/></svg>刷新</button>
+  </header>
+  <p id="scope">本机所有会话 · 按到期时间排列</p>
+  <p id="notice" role="status" hidden></p>
+  <section id="list"></section>
+  <p id="status" role="status">正在读取计时器…</p>
+  <button id="example" hidden>预览示例</button>
+</main>
+<template id="row">
+  <article>
+    <div class="ring" aria-hidden="true"></div>
+    <div class="task">
+      <span></span><small></small>
+      <div class="actions">
+        <button class="jump">回到对话 ↗</button>
+        <button class="postpone">延后 5 分钟</button>
+        <button class="cancel">取消</button>
+      </div>
+    </div>
+    <time></time>
+  </article>
+</template>
+<script type="module">
+  const $ = id => document.getElementById(id);
+  const pad = n => String(n).padStart(2, "0");
+  const clock = new Intl.DateTimeFormat("zh-CN", {hour:"2-digit", minute:"2-digit", second:"2-digit", hourCycle:"h23"});
+  let active = [], demo = false, latest, requestId = 0, ready = false, busy = false;
+  let sourceThread, hostThread, editVersion = 0;
+  const requests = new Map();
+
+  function tick() {
+    const now = Date.now();
+    for (const {armedAt, dueAt, ring, time, postpone, cancel} of active) {
+      const left = Math.max(0, Math.ceil((dueAt - now) / 1000));
+      const hours = Math.floor(left / 3600);
+      time.textContent = left ? (hours ? hours + ":" : "") + pad(Math.floor(left / 60) % 60) + ":" + pad(left % 60) : "已到期 · 待发送";
+      postpone.disabled = !left || busy;
+      cancel.disabled = busy;
+      time.classList.toggle("overdue", left === 0);
+      ring.style.setProperty("--left", Math.max(0, Math.min(1, (dueAt - now) / Math.max(1, dueAt - armedAt))) * 100 + "%");
+    }
+  }
+
+  function shortTitle(note) {
+    const first = note.trim().split(/\n|[。！？]|[.!?]\s/)[0] || note;
+    const chars = Array.from(first);
+    return chars.length > 38 ? chars.slice(0, 37).join("") + "…" : first;
+  }
+
+  function show(timers) {
+    $("count").textContent = timers.length || "";
+    $("scope").textContent = demo ? "示例 · 不会发送消息" : "本机所有会话";
+    $("example").hidden = !demo && timers.length > 0;
+    $("example").textContent = demo ? "退出示例" : "预览示例";
+    $("status").hidden = timers.length > 0;
+    $("status").textContent = "暂无待触发的计时器";
+    $("list").replaceChildren();
+    active = [];
+    const current = demo ? "here" : sourceThread || hostThread;
+    const here = timers.filter(t => t.threadId === current);
+    const others = timers.filter(t => t.threadId !== current);
+    if (current && !here.length && others.length) {
+      $("scope").textContent = (sourceThread ? "发起对话" : "当前对话") + "暂无计时器";
+    }
+    for (const [items, heading] of [[here, sourceThread && !demo ? "发起对话" : "当前对话"], [others, "其他对话"]]) {
+      if (!items.length) continue;
+      if (current) {
+        const label = document.createElement("h2");
+        label.textContent = heading;
+        $("list").append(label);
+      }
+      for (const item of items) addRow(item, items === here);
+    }
+    tick();
+  }
+
+  function addRow(item, here) {
+    const {note, armedAt, dueAt, threadId} = item;
+    const row = $("row").content.firstElementChild.cloneNode(true);
+    const text = row.querySelector("span"), due = new Date(dueAt);
+    text.textContent = shortTitle(note);
+    text.title = note;
+    const day = due.toDateString() === new Date().toDateString() ? "今天" : (due.getMonth()+1)+"月"+due.getDate()+"日";
+    row.querySelector("small").textContent = day + " " + clock.format(due) + " 到期";
+    const jump = row.querySelector(".jump"), postpone = row.querySelector(".postpone"), cancel = row.querySelector(".cancel");
+    jump.hidden = demo || (here && !sourceThread);
+    jump.onclick = async () => {
+      const url = "codex://threads/" + encodeURIComponent(threadId);
+      try {
+        const response = await request("ui/open-link", {url});
+        if (response?.isError) throw Error();
+      } catch {
+        notify("桌面端未打开对话，可复制链接 " + url);
+      }
+    };
+    postpone.onclick = () => edit(item, "postpone");
+    cancel.onclick = () => {
+      if (cancel.classList.contains("confirm")) return edit(item, "cancel");
+      cancel.classList.add("confirm");
+      cancel.textContent = "确认取消";
+      setTimeout(() => { cancel.classList.remove("confirm"); cancel.textContent = "取消"; }, 4000);
+    };
+    $("list").append(row);
+    active.push({armedAt, dueAt, ring:row.querySelector(".ring"), time:row.querySelector("time"), postpone, cancel});
+  }
+
+  let examples = [];
+  $("example").onclick = () => {
+    demo = !demo;
+    const now = Date.now();
+    examples = [[284,"检查构建 #43。失败就列出第一条错误。","here"],[822,"确认测试环境能否访问","here"],[472,"整理回归测试结果","other"]]
+      .map(([seconds,note,threadId]) => ({note, threadId, armedAt:now - 310000, dueAt:now + seconds*1000}));
+    notify("");
+    show(demo ? examples : latest);
+  };
+
+  function notify(message) {
+    $("notice").hidden = !message;
+    $("notice").textContent = message;
+  }
+
+  function receive(result) {
+    const timers = result?._meta?.timers;
+    if (result?.isError || !Array.isArray(timers)) throw Error("No timer list");
+    const current = result._meta.currentThread || hostThread;
+    const changed = current !== hostThread || JSON.stringify(timers) !== JSON.stringify(latest);
+    hostThread = current;
+    latest = timers;
+    if (demo && !timers.length) return;
+    demo = false;
+    if (changed) show(timers);
+  }
+
+  async function edit(item, action) {
+    if (demo) {
+      if (action === "cancel") examples = examples.filter(t => t !== item);
+      else item.dueAt += 300000;
+      return show(examples.sort((a,b) => a.dueAt - b.dueAt));
+    }
+    if (busy) return;
+    busy = true;
+    editVersion++;
+    tick();
+    const {id, dueAt, threadId} = item;
+    try {
+      receive(await request("tools/call", {name:"edit_visible_timer", arguments:{id, threadId, dueAt, action}}));
+      notify(action === "cancel" ? "已取消" : "已延后 5 分钟");
+    } catch {
+      notify("未能确认更改，请刷新后核对。");
+    } finally {
+      busy = false;
+      tick();
+    }
+  }
+
+  const send = data => parent.postMessage({jsonrpc:"2.0", ...data}, "*");
+  function request(method, params) {
+    return new Promise((resolve,reject) => {
+      const id = ++requestId;
+      const timeout = setTimeout(() => { requests.delete(id); reject(Error("timeout")); }, 12000);
+      requests.set(id, data => {
+        clearTimeout(timeout);
+        requests.delete(id);
+        if (data.error) reject(Error("rejected"));
+        else resolve(data.result);
+      });
+      send({id,method,params});
+    });
+  }
+
+  async function refresh() {
+    if (!ready || busy || document.hidden || $("refresh").disabled) return;
+    const version = editVersion;
+    $("refresh").disabled = true;
+    try {
+      const response = await request("tools/call", {name:"timer_snapshot", arguments:{}});
+      if (version === editVersion) receive(response);
+    } catch {
+      if (version === editVersion) notify("未能刷新，请稍后再试。");
+    } finally {
+      $("refresh").disabled = false;
+    }
+  }
+
+  function onContext(context) {
+    const link = context?.["openai/deepLink"];
+    if (!link) return;
+    sourceThread = /^\/chat\/([a-f0-9-]{36})$/i.exec(link.url)?.[1];
+    if (latest && !demo) show(latest);
+  }
+  $("refresh").onclick = () => { notify(""); refresh(); };
+  document.addEventListener("visibilitychange", refresh);
+  window.addEventListener("message", ({source, data}) => {
+    if (source !== parent || data?.jsonrpc !== "2.0") return;
+    if (data.method === "ui/notifications/tool-result") {
+      try { receive(data.params); } catch { refresh(); }
+    } else if (data.method === "ui/notifications/host-context-changed") {
+      onContext(data.params);
+    } else {
+      requests.get(data.id)?.(data);
+    }
+  });
+  try {
+    const init = await request("ui/initialize", {appInfo:{name:"agent-timer-view",version:"0.2.0"},appCapabilities:{},protocolVersion:"2026-01-26"});
+    ready = true;
+    $("refresh").disabled = false;
+    onContext(init.hostContext);
+    send({method:"ui/notifications/initialized", params:{}});
+    setTimeout(() => { if (!latest) refresh(); }, 1000);
+    setInterval(tick, 1000);
+    setInterval(refresh, 10000);
+  } catch {
+    $("status").textContent = "未能读取计时器，请重新打开面板";
+  }
+</script>
+</body>
+</html>

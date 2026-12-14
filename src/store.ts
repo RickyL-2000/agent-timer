@@ -45,18 +45,19 @@ export function pendingTimers(threadId: string): Pending[] {
     WHERE thread_id = ? AND state = 'armed' ORDER BY due_at, id`).all(threadId) as Pending[]);
 }
 
-export function changeTimer(threadId: string, id: string, dueAt?: number, note?: string): Pending {
+export function changeTimer(threadId: string, id: string, dueAt?: number, note?: string, expectedDueAt?: number): Pending {
   const row = withStore(db => db.prepare(`UPDATE timers
     SET due_at = COALESCE(?, due_at), note = COALESCE(?, note)
-    WHERE thread_id = ? AND id = ? AND state = 'armed'
-    RETURNING id, note, due_at AS dueAt`).get(dueAt ?? null, note ?? null, threadId, id));
+    WHERE thread_id = ? AND id = ? AND state = 'armed' AND due_at = COALESCE(?, due_at)
+    RETURNING id, note, due_at AS dueAt`).get(dueAt ?? null, note ?? null, threadId, id, expectedDueAt ?? null));
   if (!row) throw new Error(notPending);
   return row as Pending;
 }
 
-export function cancelTimer(threadId: string, id: string) {
+export function cancelTimer(threadId: string, id: string, expectedDueAt?: number) {
   const result = withStore(db => db.prepare(`UPDATE timers SET state = 'cancelled', note = NULL
-    WHERE thread_id = ? AND id = ? AND state = 'armed'`).run(threadId, id));
+    WHERE thread_id = ? AND id = ? AND state = 'armed' AND due_at = COALESCE(?, due_at)`)
+    .run(threadId, id, expectedDueAt ?? null));
   if (!result.changes) throw new Error(notPending);
 }
 

@@ -30,6 +30,12 @@
 
 </details>
 
+## 还剩多久？点一下就知道
+
+点回复里的 **查看计时器**，或在对话右侧选 **＋ → Agent Timer**。不用再发消息，当前对话的倒计时排在最上面，其他对话的任务也能看到。
+
+在[侧栏](docs/media/sidebar.png)里可以直接 **延后 5 分钟**、**取消**，或点 **回到对话** 跳到设置它的聊天。首次打开 `Timers.agenttimer` 时，若弹出提示，选择用 Agent Timer 打开。这个快捷文件不包含任何任务内容。
+
 ## 计划变了，接着说就行
 
 假设你说“10 分钟后查构建，20 分钟后查导出”。[Skill](skills/agent-timer/SKILL.md) 会引导 Codex 根据后续对话调整计时器。
@@ -55,7 +61,7 @@ cd agent-timer
 npm run setup
 ```
 
-重启 Codex，打开一段新对话试试。
+默认一起安装计时工具、Skill 和侧栏。侧栏需要支持本地插件的 Codex CLI 和桌面端。先在新对话里试试，如果入口没出现或一直在加载，再重启 Codex。
 
 > `$agent-timer` 30 秒后告诉我，我最后提到的颜色是什么。现在是蓝色。
 
@@ -68,7 +74,7 @@ npm run setup
 
 再次运行 `npm run setup` 即可更新。需要指定 CLI 时，使用 `CODEX_BIN=/absolute/path/to/codex npm run setup`。安装程序会把运行文件复制到 `~/.local/share/agent-timer/`，按锁文件安装运行依赖，注册用户级 MCP 服务 `agent-timer`，并把 Skill 链接到 `~/.agents/skills/agent-timer`。
 
-只给一个项目安装时，跳过用户级安装，在源码仓库运行 `npm ci --ignore-scripts`。将 `skills/agent-timer` 复制或链接到目标项目的 `.agents/skills/agent-timer`，再将下面的[项目级配置](https://developers.openai.com/codex/mcp/)加入该受信任项目的 `.codex/config.toml`，替换三个绝对路径。
+只给一个项目安装时，可手动配置计时工具和 Skill，跳过用户级侧栏。在源码仓库运行 `npm ci --ignore-scripts`。将 `skills/agent-timer` 复制或链接到目标项目的 `.agents/skills/agent-timer`，再将下面的[项目级配置](https://developers.openai.com/codex/mcp/)加入该受信任项目的 `.codex/config.toml`，替换三个绝对路径。
 
 ```toml
 [mcp_servers.agent-timer]
@@ -87,7 +93,7 @@ CODEX_BIN = "/absolute/path/to/codex"
 
 双击 [uninstall.command](uninstall.command)，或在仓库根目录执行 `npm run remove`，然后重启 Codex。
 
-卸载会取消**当前计时数据库中所有对话的待执行便签**，移除 MCP 注册、Skill 链接和安装程序管理的运行目录。保留本机历史记录，已发出的消息仍会留在对话中。
+卸载会取消**当前计时数据库中所有对话的待执行便签**，移除 MCP 注册、Skill 链接、侧栏插件及其本地来源、快捷文件和运行目录。保留本机历史记录，已发出的消息仍会留在对话中。
 
 <details>
 <summary>MCP 工具、投递和存储</summary>
@@ -98,6 +104,8 @@ CODEX_BIN = "/absolute/path/to/codex"
 | `list_timers()` | 按到期顺序列出本对话的待执行便签，包含 ID、正文、UTC 到期时间和剩余秒数。 |
 | `update_timer(id, seconds?, note?)` | 改期从修改时刻起算，只改正文会保留原时间。 |
 | `cancel_timer(id)` | 取消待执行便签。已经开始投递或入队的消息无法撤回。 |
+
+这四个工具只操作当前对话。侧栏插件 `agent-timer-view@timer-local` 使用同一份本地数据库，前台每 10 秒刷新列表，每秒更新倒计时。打开面板和刷新列表都不会向对话发消息。
 
 每张便签启动一个本地 Node.js 进程，到点后调用一次 `codex queue`。投递或取消后进程退出。进程被终止后不会自动恢复。延时为 1 至 2,147,483 的整数秒，正文最多 4,096 个 UTF-16 单元。
 

@@ -6,6 +6,7 @@ import {
 import { homedir } from "node:os";
 import { basename, delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { installSidebar, removeShortcut, uninstallSidebar } from "./sidebar.mjs";
 
 const source = fileURLToPath(new URL("../", import.meta.url));
 const base = join(homedir(), ".local/share/agent-timer");
@@ -46,9 +47,19 @@ function inspect(mcp) {
   return { dir, target, managed, mcp };
 }
 
+function dataDir(mcp) {
+  return mcp?.transport.env?.AGENT_TIMER_HOME || join(homedir(), ".agent-timer");
+}
+
 function install(cli, bin, old) {
   cli("queue", "--help");
   const node = executable("node");
+  const state = resolve(process.env.AGENT_TIMER_HOME || dataDir(old?.mcp));
+  const register = (name, { command, args, env }) => {
+    const vars = Object.entries(env || {}).flatMap(([key, value]) => ["--env", key + "=" + value]);
+    cli("mcp", "add", name, ...vars, "--", command, ...args);
+  };
+  let linked = false, registered = false, sidebar = false;
   mkdirSync(base, { recursive: true, mode: 0o700 });
   const next = mkdtempSync(join(base, "runtime-"));
   const tempLink = join(next, ".skill-link");
@@ -63,36 +74,36 @@ function install(cli, bin, old) {
     mkdirSync(dirname(link), { recursive: true });
     symlinkSync(join(next, skill), tempLink);
     renameSync(tempLink, link);
-    try {
-      const env = ["--env", "CODEX_BIN=" + bin];
-      const state = process.env.AGENT_TIMER_HOME || old?.mcp?.transport.env?.AGENT_TIMER_HOME;
-      if (state) env.push("--env", "AGENT_TIMER_HOME=" + resolve(state));
-      cli("mcp", "add", server, ...env, "--", node, join(next, entry));
-      if (old?.mcp && old.mcp.name !== server) {
-        try {
-          cli("mcp", "remove", old.mcp.name);
-        } catch (error) {
-          cli("mcp", "remove", server);
-          throw error;
-        }
-      }
-    } catch (error) {
+    linked = true;
+    register(server, { command: node, args: [join(next, entry)], env: { CODEX_BIN: bin, AGENT_TIMER_HOME: state } });
+    registered = true;
+    if (old?.mcp && old.mcp.name !== server) cli("mcp", "remove", old.mcp.name);
+    sidebar = installSidebar(cli, node, next, old, state);
+  } catch (error) {
+    if (linked) {
       unlinkSync(link);
       if (old?.target) symlinkSync(old.target, link);
-      throw error;
     }
-  } catch (error) {
+    if (registered) {
+      if (old?.mcp) register(old.mcp.name, old.mcp.transport);
+      if (old?.mcp?.name !== server) cli("mcp", "remove", server);
+    }
     rmSync(next, { recursive: true, force: true });
     throw error;
   }
-  if (old?.managed) rmSync(old.dir, { recursive: true, force: true });
-  console.log("Installed the agent-timer MCP server and skill. Restart Codex and open a new chat.");
+  if (old?.managed) {
+    if (dataDir(old.mcp) !== state) removeShortcut(old.dir, dataDir(old.mcp));
+    rmSync(old.dir, { recursive: true, force: true });
+  }
+  console.log("Installed the agent-timer MCP server and skill.");
+  if (sidebar) console.log("Open + → Agent Timer in a chat. If the panel is missing or stuck loading, restart Codex.");
 }
 
 async function uninstall(cli, old) {
   if (!old) return console.log("agent-timer is already uninstalled.");
+  const state = dataDir(old.mcp);
+  if (old.managed) uninstallSidebar(cli, old.dir, state);
   if (old.mcp) {
-    const state = old.mcp.transport.env?.AGENT_TIMER_HOME || join(homedir(), ".agent-timer");
     const path = join(state, "timers.sqlite");
     if (existsSync(path)) {
       const { DatabaseSync } = await import("node:sqlite");
