@@ -18,7 +18,7 @@ function write(path, obj) {
   writeFileSync(path, JSON.stringify(obj, null, 2) + "\n", { mode: 0o600 });
 }
 
-export function installSidebar(cli, node, next, old, state) {
+export function installSidebar(cli, node, next, old, state, bin) {
   let previous;
   try {
     previous = registeredRoot(cli);
@@ -53,7 +53,7 @@ export function installSidebar(cli, node, next, old, state) {
   write(join(dir, ".mcp.json"), {
     mcpServers: { [name]: {
       type: "stdio", command: node, args: [join(next, "src/sidebar/server.ts")],
-      env: { AGENT_TIMER_HOME: state },
+      env: { AGENT_TIMER_HOME: state, CODEX_BIN: bin },
     } },
   });
 

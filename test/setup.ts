@@ -32,6 +32,7 @@ test("one-click setup, upgrade, removal and name conflicts", t => {
     assert.equal(view.command, main.command);
     assert.deepEqual(view.args, [join(dir, "src/sidebar/server.ts")]);
     assert.equal(view.env.AGENT_TIMER_HOME, state);
+    assert.equal(view.env.CODEX_BIN, main.env.CODEX_BIN);
     assert.equal(main.env.AGENT_TIMER_HOME, state);
     assert(existsSync(view.args[0]) && existsSync(join(dir, "src/sidebar/view.html")));
     assert.deepEqual(readFileSync(shortcut), readFileSync("src/sidebar/Timers.agenttimer"));

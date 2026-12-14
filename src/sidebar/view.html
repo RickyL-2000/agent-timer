@@ -22,16 +22,29 @@
   #example { display:block; margin:auto }
   [hidden] { display:none!important }
   article { padding:20px 14px; border-bottom:1px solid var(--line) }
-  article:first-of-type { border:none; background:var(--wash); border-radius:16px; padding:24px 14px }
+  #list > article:first-of-type { border:none; background:var(--wash); border-radius:16px; padding:24px 14px }
   article:last-child { border-bottom:0 }
   .ring { flex:none; width:34px; height:34px; background:conic-gradient(var(--accent) var(--left),var(--line) 0);
     border-radius:50%; mask:radial-gradient(closest-side,#0000 78%,#000 81% 97%,#0000 100%) }
   .task { flex:auto; min-width:0; overflow-wrap:anywhere; font-size:15px }
   .task span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-weight:550 }
   time { font-size:20px; line-height:1.2; letter-spacing:-.4px; font-weight:550; font-variant-numeric:tabular-nums; white-space:nowrap }
-  article:first-of-type time { color:var(--accent); font-size:26px }
-  article time.overdue { color:light-dark(#ac5406,#ffbd7a); font-size:14px }
+  #list > article:first-of-type time { color:var(--accent); font-size:26px }
+  #list article time.overdue { color:light-dark(#ac5406,#ffbd7a); font-size:14px }
   h2 { font-size:14px; margin:22px 0 8px; font-weight:600 }
+  h3 { display:flex; align-items:center; gap:7px; margin:18px 0 6px; color:var(--mute); font-size:14px; font-weight:600 }
+  h3 svg { flex:none }
+  .chats { border-left:1px solid var(--line); padding-left:14px; margin-left:8px }
+  .chat { margin:0; font-size:14px; font-weight:600 }
+  .chat + article { padding-top:6px }
+  .chats article { padding:10px 0 12px; border:none }
+  .chats article + .chat { border-top:1px solid var(--line); padding-top:10px }
+  .chats .ring { height:24px; width:24px }
+  .jump { display:inline-flex; align-items:center; max-width:100%; gap:5px; padding:3px 0; text-align:left }
+  h3 span, .jump span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .jump small { flex:none; white-space:nowrap; font-weight:400 }
+  button.jump::after { content:"↗"; font-weight:400 }
+  button.jump:hover span { text-decoration:underline }
   .task small { display:block; margin-top:2px }
   .actions { display:flex; flex-wrap:wrap; gap:4px 16px; margin-top:6px }
   .actions button { font-size:13px; padding:3px 0 }
@@ -41,7 +54,7 @@
   .actions button:disabled { opacity:.5; cursor:default }
   #notice { color:var(--mute); overflow-wrap:anywhere }
   @media(max-width:490px) {
-    article, article:first-of-type { padding:16px 12px; display:grid; grid-template-columns:22px 1fr; gap:8px }
+    article, #list > article:first-of-type { padding:16px 12px; display:grid; grid-template-columns:22px 1fr; gap:8px }
     .ring { width:22px; height:22px }
     .task { grid-column:1/-1; grid-row:2 }
     time { grid-row:1; grid-column:2 }
@@ -60,13 +73,15 @@
   <p id="status" role="status" data-label="loading"></p>
   <button id="example" data-label="preview" hidden></button>
 </main>
+<template id="folder">
+  <h3><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h5l3 4h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span></span></h3>
+</template>
 <template id="row">
   <article>
     <div class="ring" aria-hidden="true"></div>
     <div class="task">
       <span></span><small></small>
       <div class="actions">
-        <button class="jump" data-label="jump"></button>
         <button class="postpone" data-label="postpone"></button>
         <button class="cancel" data-label="cancel"></button>
       </div>
@@ -93,7 +108,8 @@
     noneSource: ["发起对话暂无计时器", "No timers in the original chat"],
     overdue: ["已到期 · 待发送", "Due · Waiting to send"],
     today: ["今天", "today"],
-    jump: ["回到对话 ↗", "Open chat ↗"],
+    ungrouped: ["未分组", "Ungrouped"],
+    untitled: ["未命名对话", "Untitled chat"],
     postpone: ["延后 5 分钟", "+5 min"],
     cancel: ["取消", "Cancel"],
     confirm: ["确认取消", "Confirm cancel"],
@@ -106,6 +122,11 @@
     build: ["检查构建 #43。失败就列出第一条错误。", "Check build #43. If it fails, show the first error."],
     staging: ["确认测试环境能否访问", "Check whether staging is back online"],
     tests: ["整理回归测试结果", "Summarize regression test results"],
+    training: ["训练结束后跑测试", "Run tests when training finishes"],
+    evaluation: ["查看评测结果", "Review evaluation results"],
+    faster: ["优化训练速度", "Speed up training"],
+    regression: ["回归测试", "Regression tests"],
+    deploy: ["预发布环境", "Staging deployment"],
   };
   let hostLocale, locale, clock, calendar;
   const t = key => labels[key][locale === "zh-CN" ? 0 : 1];
@@ -180,20 +201,69 @@
     if (!demo && current && !here.length && others.length) {
       label($("scope"), sourceThread ? "noneSource" : "noneHere");
     }
-    for (const [items, heading] of [[here, sourceThread && !demo ? "source" : "current"], [others, "others"]]) {
-      if (!items.length) continue;
-      if (current) {
-        const title = document.createElement("h2");
-        label(title, heading);
-        $("list").append(title);
+    const list = $("list");
+    function heading(key) {
+      const title = document.createElement("h2");
+      label(title, key);
+      list.append(title);
+    }
+    if (here.length) {
+      const original = sourceThread && !demo;
+      heading(original ? "source" : "current");
+      if (original) addChat(list, here[0]);
+      for (const item of here) addRow(list, item);
+    }
+    if (current && others.length) heading("others");
+    // Timers arrive in deadline order. Map keeps projects and chats in first-due order.
+    for (const items of Map.groupBy(others, item => item.projectKey).values()) {
+      const folder = $("folder").content.firstElementChild.cloneNode(true);
+      const title = folder.querySelector("span");
+      if (items[0].project) title.textContent = title.title = items[0].project;
+      else label(title, "ungrouped");
+      const group = document.createElement("section");
+      group.className = "chats";
+      list.append(folder, group);
+      const chats = Map.groupBy(items, item => item.threadId);
+      const titles = Array.from(chats.values(), rows => rows[0].chat);
+      for (const rows of chats.values()) {
+        const first = rows[0];
+        addChat(group, first, titles.indexOf(first.chat) !== titles.lastIndexOf(first.chat));
+        for (const item of rows) addRow(group, item);
       }
-      for (const item of items) addRow(item, items === here);
     }
     tick();
   }
 
-  function addRow(item, here) {
-    const {armedAt, dueAt, threadId} = item;
+  function addChat(parent, {threadId, chat}, duplicate) {
+    const heading = document.createElement("h4");
+    heading.className = "chat";
+    const jump = document.createElement(demo ? "div" : "button");
+    jump.className = "jump";
+    const title = document.createElement("span");
+    if (demo) label(title, chat);
+    else if (chat) title.textContent = title.title = chat;
+    else label(title, "untitled");
+    jump.append(title);
+    if (!chat || duplicate) {
+      const suffix = document.createElement("small");
+      suffix.textContent = "· " + threadId.slice(-6);
+      jump.append(suffix);
+    }
+    if (!demo) jump.onclick = async () => {
+      const url = "codex://threads/" + encodeURIComponent(threadId);
+      try {
+        const response = await request("ui/open-link", {url});
+        if (response?.isError) throw Error();
+      } catch {
+        notify("openFailed", url);
+      }
+    };
+    heading.append(jump);
+    parent.append(heading);
+  }
+
+  function addRow(parent, item) {
+    const {armedAt, dueAt} = item;
     const row = $("row").content.firstElementChild.cloneNode(true);
     localize(row);
     const text = row.querySelector("span"), due = new Date(dueAt);
@@ -206,17 +276,7 @@
       row.querySelector("small").textContent = locale === "zh-CN" ? day + " " + at + " 到期" : "Due " + day + " at " + at;
     }
     updateText();
-    const jump = row.querySelector(".jump"), postpone = row.querySelector(".postpone"), cancel = row.querySelector(".cancel");
-    jump.hidden = demo || (here && !sourceThread);
-    jump.onclick = async () => {
-      const url = "codex://threads/" + encodeURIComponent(threadId);
-      try {
-        const response = await request("ui/open-link", {url});
-        if (response?.isError) throw Error();
-      } catch {
-        notify("openFailed", url);
-      }
-    };
+    const postpone = row.querySelector(".postpone"), cancel = row.querySelector(".cancel");
     postpone.onclick = () => edit(item, "postpone");
     cancel.onclick = () => {
       if (cancel.classList.contains("confirm")) return edit(item, "cancel");
@@ -224,7 +284,7 @@
       label(cancel, "confirm");
       setTimeout(() => { cancel.classList.remove("confirm"); label(cancel, "cancel"); }, 4000);
     };
-    $("list").append(row);
+    parent.append(row);
     active.push({armedAt, dueAt, ring:row.querySelector(".ring"), time:row.querySelector("time"), postpone, cancel, updateText});
   }
 
@@ -232,8 +292,10 @@
   $("example").onclick = () => {
     demo = !demo;
     const now = Date.now();
-    examples = [[284,"build","here"],[822,"staging","here"],[472,"tests","other"]]
-      .map(([seconds,example,threadId]) => ({example, threadId, armedAt:now - 310000, dueAt:now + seconds*1000}));
+    examples = [[284,"build","here"],[472,"training","faster","Model Lab"],[822,"tests","regression","Model Lab"],
+      [1130,"evaluation","faster","Model Lab"],[2040,"staging","deploy","Website"]]
+      .map(([seconds,example,chat,project]) => ({example, threadId:chat, chat, project, projectKey:project,
+        armedAt:now - 310000, dueAt:now + seconds*1000}));
     notify("");
     show(demo ? examples : latest);
   };
@@ -293,12 +355,12 @@
     });
   }
 
-  async function refresh() {
+  async function refresh(refreshNames = false) {
     if (!ready || busy || document.hidden || $("refresh").disabled) return;
     const version = editVersion;
     $("refresh").disabled = true;
     try {
-      const response = await request("tools/call", {name:"timer_snapshot", arguments:{}});
+      const response = await request("tools/call", {name:"timer_snapshot", arguments:{refreshNames}});
       if (version === editVersion) receive(response);
     } catch {
       if (version === editVersion) notify("refreshFailed");
@@ -322,8 +384,8 @@
   }
   applyLocale();
   window.addEventListener("languagechange", applyLocale);
-  $("refresh").onclick = () => { notify(""); refresh(); };
-  document.addEventListener("visibilitychange", refresh);
+  $("refresh").onclick = () => { notify(""); refresh(true); };
+  document.addEventListener("visibilitychange", () => refresh());
   window.addEventListener("message", ({source, data}) => {
     if (source !== parent || data?.jsonrpc !== "2.0") return;
     if (data.method === "ui/notifications/tool-result") {

@@ -78,7 +78,7 @@ function install(cli, bin, old) {
     register(server, { command: node, args: [join(next, entry)], env: { CODEX_BIN: bin, AGENT_TIMER_HOME: state } });
     registered = true;
     if (old?.mcp && old.mcp.name !== server) cli("mcp", "remove", old.mcp.name);
-    sidebar = installSidebar(cli, node, next, old, state);
+    sidebar = installSidebar(cli, node, next, old, state, bin);
   } catch (error) {
     if (linked) {
       unlinkSync(link);

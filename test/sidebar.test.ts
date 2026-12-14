@@ -32,7 +32,7 @@ test("the panel reads all pending timers, keeps data out of chat and rejects sta
   });
   const { databasePath, save, changeTimer, pendingTimers } = await import("../src/store.ts");
   const { tools } = await client.listTools();
-  const uri = "ui://agent-timer/overview-v2.html";
+  const uri = "ui://agent-timer/overview-v3.html";
   const meta = (name: string) => tools.find(tool => tool.name === name)?._meta;
   for (const tool of tools) {
     const entry = tool.name === "show_timers" || tool.name === "open_timer_file";

@@ -32,9 +32,9 @@ Watch the countdowns while Codex answers a math question. Both keep running. You
 
 ## How much time is left?
 
-Click **View timers** in a reply or choose **+ → Agent Timer** on the right side of a chat. The [sidebar](docs/media/sidebar.en.png) shows this chat's countdowns first, followed by timers from other chats. No extra message needed.
+Click **View timers** in a reply or choose **+ → Agent Timer** on the right side of a chat. The [sidebar](docs/media/sidebar.en.png) puts this chat first and groups other timers by project and chat. Click a chat name to jump back. No extra message needed.
 
-Add five minutes, cancel a timer, or jump back to the chat that set it. If prompted, open `Timers.agenttimer` with Agent Timer. This shortcut contains no task data.
+Add five minutes or cancel a timer right there. If prompted, open `Timers.agenttimer` with Agent Timer. This shortcut contains no task data.
 
 The sidebar follows the Codex interface language. It uses Simplified Chinese for Chinese locales and English otherwise. Your notes stay in their original language.
 
@@ -108,6 +108,8 @@ This cancels **all pending timers across chats in the configured store** and rem
 | `cancel_timer(id)` | Cancel a pending timer. Delivery can't be recalled once it starts. |
 
 These four tools operate within the current chat. The sidebar plugin `agent-timer-view@timer-local` reads the same local database. While visible, it refreshes the list every 10 seconds and updates countdowns every second. Opening and refreshing the sidebar sends no chat messages.
+
+The sidebar asks the local Codex CLI for project names and titles of chats with active timers. It requests no conversation turns. When a project is unknown, it uses the folder name or **Ungrouped**. Click **Refresh** to pick up renames.
 
 Each timer uses a local Node.js worker that calls `codex queue` once at the deadline. The worker exits after sending or cancellation. Killed workers don't restart automatically. Delays are 1–2,147,483 whole seconds. Notes can contain up to 4,096 UTF-16 code units.
 
